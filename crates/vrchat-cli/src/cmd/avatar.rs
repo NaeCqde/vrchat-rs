@@ -1,9 +1,10 @@
 //! `vrchat avatar`: humanoid bone → rig node resolution and skeleton table.
 
-use crate::output::print_json;
-use anyhow::Result;
+use crate::error::{Classify, Result};
+use crate::input::Source;
+use crate::output::{Lines, Payload};
+use anyhow::Context;
 use serde_json::{json, Value};
-use std::path::Path;
 use unity_io::Bundle;
 use unity_model::classes::avatar::Avatar;
 use unity_model::classes::ids;
@@ -55,21 +56,11 @@ fn avatar_json(resolver: &Resolver<'_>, scene: &Scene, a: &Avatar, path_id: i64)
     })
 }
 
-/// Run `vrchat avatar`.
-pub fn run(path: &Path, json: bool) -> Result<()> {
-    let bundle = Bundle::open(path)?;
-    let resolver = Resolver::new(&bundle);
-    let scene = Scene::build(&resolver)?;
-    let mut entries = Vec::new();
-    for o in resolver.of_class(ids::AVATAR) {
-        let a: Avatar = o.typed()?;
-        entries.push(avatar_json(&resolver, &scene, &a, o.path_id()));
-    }
-    if json {
-        return print_json(&json!({ "avatarCount": entries.len(), "avatars": entries }));
-    }
-    for e in &entries {
-        println!(
+/// The human-readable table of one `avatar` document.
+fn text(doc: &Value) -> Lines {
+    let mut lines = Lines::new();
+    for e in doc["avatars"].as_array().into_iter().flatten() {
+        lines.add(format_args!(
             "{}  humanoid bones {}/{} resolved, skeleton nodes {}, TOS {}/{} resolved",
             e["name"].as_str().unwrap_or(""),
             e["resolvedHumanBones"],
@@ -77,16 +68,33 @@ pub fn run(path: &Path, json: bool) -> Result<()> {
             e["skeletonNodeCount"],
             e["tosResolved"],
             e["tosCount"],
-        );
+        ));
         for b in e["humanBones"].as_array().into_iter().flatten() {
-            println!(
+            lines.add(format_args!(
                 "  {:<24} {:<28} -> {}",
                 b["humanName"].as_str().unwrap_or(""),
                 b["boneName"].as_str().unwrap_or(""),
                 b["node"].as_str().unwrap_or("<unresolved>")
-            );
+            ));
         }
     }
-    println!("# {} avatars", entries.len());
-    Ok(())
+    lines.add(format_args!("# {} avatars", doc["avatarCount"]));
+    lines
+}
+
+/// Run `vrchat avatar`.
+pub fn run(src: &Source) -> Result<Payload> {
+    let bundle = Bundle::from_bytes(&src.bytes)
+        .with_context(|| format!("parsing bundle {}", src.label()))
+        .input()?;
+    let resolver = Resolver::new(&bundle);
+    let scene = Scene::build(&resolver).input()?;
+    let mut avatars = Vec::new();
+    for o in resolver.of_class(ids::AVATAR) {
+        let a: Avatar = o.typed().input()?;
+        avatars.push(avatar_json(&resolver, &scene, &a, o.path_id()));
+    }
+    let doc = json!({ "avatarCount": avatars.len(), "avatars": avatars });
+    let lines = text(&doc);
+    Ok(Payload::new(doc, lines))
 }

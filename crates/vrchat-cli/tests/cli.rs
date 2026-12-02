@@ -1,4 +1,6 @@
 //! End-to-end checks of the `vrchat` binary against the sample bundle in `/tmp/sm4task`.
+//!
+//! stdout/stderr discipline itself is checked in `output_contract.rs`.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -93,5 +95,7 @@ fn a_missing_input_exits_non_zero() {
         .output()
         .expect("run vrchat");
     assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).starts_with("error: "));
+    let doc: serde_json::Value =
+        serde_json::from_slice(&out.stderr).expect("the failure envelope is one document");
+    assert_eq!(doc["error"]["kind"], "input");
 }
