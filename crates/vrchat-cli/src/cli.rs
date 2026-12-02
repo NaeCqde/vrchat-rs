@@ -1,15 +1,48 @@
 //! The clap command surface of `vrchat`.
 
+use crate::input::Format;
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
+use std::str::FromStr;
 
 /// `vrchat`: VRChat avatar rig inspection and `.unitypackage` export.
+///
+/// `--json` is global: `vrchat --json avatar B` and `vrchat avatar B --json` are the same
+/// command. Without it the human-readable form goes to stderr, and stdout stays empty unless
+/// the command produces a file that goes there (`--out -`).
 #[derive(Debug, Parser)]
 #[command(name = "vrchat", version, about, long_about = None)]
 pub struct Cli {
+    /// Print exactly one JSON document on stdout instead of the human text on stderr.
+    #[arg(long, global = true)]
+    pub json: bool,
+    /// The format of a `-` input when stdin cannot be sniffed.
+    #[arg(long = "as", global = true, value_name = "bundle|package|json")]
+    pub as_format: Option<Format>,
     /// The subcommand to run.
     #[command(subcommand)]
     pub cmd: Cmd,
+}
+
+/// Where a produced file goes: a path exactly as given, or stdout for `-`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// The produced file is the payload of stdout (refused together with `--json`).
+    Stdout,
+    /// The produced file is written here.
+    File(PathBuf),
+}
+
+impl FromStr for Out {
+    type Err = std::convert::Infallible;
+
+    fn from_str(s: &str) -> std::result::Result<Out, Self::Err> {
+        Ok(if s == "-" {
+            Out::Stdout
+        } else {
+            Out::File(PathBuf::from(s))
+        })
+    }
 }
 
 /// One `vrchat` subcommand.
@@ -17,46 +50,49 @@ pub struct Cli {
 pub enum Cmd {
     /// Avatars: humanoid bones resolved to rig nodes by bone name.
     Avatar {
-        /// The bundle.
+        /// The bundle (`-` = stdin).
         bundle: PathBuf,
-        /// Print one JSON document.
-        #[arg(long)]
-        json: bool,
     },
     /// Export the bundle as a `.unitypackage` (prefab, materials, textures, animations, assets).
     Package {
-        /// The bundle.
+        /// The bundle (`-` = stdin).
         bundle: PathBuf,
-        /// The `.unitypackage` to write.
+        /// The `.unitypackage` to write; `-` or absent writes it to stdout.
         #[arg(long)]
-        out: PathBuf,
+        out: Option<Out>,
         /// Also write the project tree (`Assets/...` plus `.meta` files) here.
         #[arg(long)]
         assets_dir: Option<PathBuf>,
-        /// JSON map: compiled shader name -> shader asset guid.
+        /// JSON map: compiled shader name -> shader asset guid (`-` = stdin).
         #[arg(long)]
         shader_map: Option<PathBuf>,
-        /// JSON map: `Assembly:Namespace.Class` -> script asset guid.
+        /// JSON map: `Assembly:Namespace.Class` -> script asset guid (`-` = stdin).
         #[arg(long)]
         script_map: Option<PathBuf>,
-        /// Print the manifest as one JSON document.
-        #[arg(long)]
-        json: bool,
     },
     /// List the entries of a `.unitypackage` and check its structure.
     PackageRead {
-        /// The package.
+        /// The package (`-` = stdin).
         file: PathBuf,
-        /// Print one JSON document.
-        #[arg(long)]
-        json: bool,
     },
     /// Extract a `.unitypackage` to `<out>/<guid>/{asset,asset.meta,pathname,preview.png}`.
     PackageUnpack {
-        /// The package.
+        /// The package (`-` = stdin).
         file: PathBuf,
         /// Output directory.
         #[arg(long)]
         out: PathBuf,
     },
+}
+
+impl Cmd {
+    /// The subcommand name as typed on the command line.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Cmd::Avatar { .. } => "avatar",
+            Cmd::Package { .. } => "package",
+            Cmd::PackageRead { .. } => "package-read",
+            Cmd::PackageUnpack { .. } => "package-unpack",
+        }
+    }
 }

@@ -1,21 +1,24 @@
 //! `vrchat package`, `vrchat package-read` and `vrchat package-unpack`: `.unitypackage` I/O.
 
-use crate::output::{human_size, print_json};
-use anyhow::{Context, Result};
+use crate::cli::Out;
+use crate::error::{Classify, Result};
+use crate::input::Source;
+use crate::output::{human_size, Lines, Payload};
+use anyhow::Context;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use unity_export::{Options, RefMap};
+use unity_io::sha256::sha256_hex;
 use unity_io::Bundle;
 use unity_package::Package;
 
-/// Arguments of `unity package`.
-pub struct Args {
-    pub bundle: PathBuf,
-    pub out: PathBuf,
-    pub assets_dir: Option<PathBuf>,
-    pub shader_map: Option<PathBuf>,
-    pub script_map: Option<PathBuf>,
-    pub json: bool,
+/// Arguments of `vrchat package`.
+pub struct Args<'a> {
+    pub bundle: &'a Source,
+    pub out: &'a Out,
+    pub assets_dir: Option<&'a Path>,
+    pub shader_map: Option<&'a Source>,
+    pub script_map: Option<&'a Source>,
 }
 
 /// Fixed file id of a `.shader` main object.
@@ -23,80 +26,148 @@ const SHADER_FILE_ID: i64 = 4_800_000;
 /// Fixed file id of a `.cs` (MonoScript) main object.
 const SCRIPT_FILE_ID: i64 = 11_500_000;
 
-/// Export a bundle as a `.unitypackage`.
-pub fn run(a: &Args) -> Result<()> {
-    let bundle = Bundle::open(&a.bundle)?;
-    let name = a
-        .bundle
+/// File and byte count of a written project tree.
+struct ProjectStats {
+    files: usize,
+    bytes: u64,
+}
+
+/// The bundle name used for the asset paths inside the package.
+///
+/// A bundle read from stdin has no file name, so it is called `bundle`.
+fn bundle_name(src: &Source) -> String {
+    if src.label() == "-" {
+        return "bundle".to_owned();
+    }
+    Path::new(src.label())
         .file_stem()
-        .map_or_else(|| "bundle".to_owned(), |s| s.to_string_lossy().into_owned());
+        .map_or_else(|| "bundle".to_owned(), |s| s.to_string_lossy().into_owned())
+}
+
+/// Read a reference map (`--shader-map`, `--script-map`).
+fn ref_map(src: &Source, file_id: i64) -> Result<RefMap> {
+    let text = std::str::from_utf8(&src.bytes)
+        .with_context(|| format!("reading {}", src.label()))
+        .input()?;
+    RefMap::from_json(text, file_id)
+        .with_context(|| src.label().to_owned())
+        .input()
+}
+
+/// Export a bundle as a `.unitypackage`.
+pub fn run(a: &Args<'_>) -> Result<Payload> {
+    let bundle = Bundle::from_bytes(&a.bundle.bytes)
+        .with_context(|| format!("parsing bundle {}", a.bundle.label()))
+        .input()?;
+    let name = bundle_name(a.bundle);
     let mut opts = Options::default();
-    if let Some(p) = &a.shader_map {
-        opts.shaders = RefMap::from_file(p, SHADER_FILE_ID)?;
+    if let Some(m) = a.shader_map {
+        opts.shaders = ref_map(m, SHADER_FILE_ID)?;
     }
-    if let Some(p) = &a.script_map {
-        opts.scripts = RefMap::from_file(p, SCRIPT_FILE_ID)?;
+    if let Some(m) = a.script_map {
+        opts.scripts = ref_map(m, SCRIPT_FILE_ID)?;
     }
-    let exported = unity_export::export(&bundle, &name, &opts)?;
-    let bytes = exported.package.to_bytes()?;
-    std::fs::write(&a.out, &bytes).with_context(|| format!("writing {}", a.out.display()))?;
-    if let Some(dir) = &a.assets_dir {
-        write_assets_dir(&exported.package, dir)?;
-    }
+    let exported = unity_export::export(&bundle, &name, &opts).input()?;
+    let bytes = exported.package.to_bytes().write()?;
+    let path = match a.out {
+        Out::File(p) => {
+            std::fs::write(p, &bytes)
+                .with_context(|| format!("writing {}", p.display()))
+                .write()?;
+            p.display().to_string()
+        }
+        Out::Stdout => "-".to_owned(),
+    };
+    let project = match a.assets_dir {
+        Some(dir) => Some((dir, write_assets_dir(&exported.package, dir)?)),
+        None => None,
+    };
     let report = &exported.report;
-    if a.json {
-        let mut doc = report.to_json();
-        doc["archive"] = json!({"path": a.out.display().to_string(), "bytes": bytes.len(),
-                                "entries": exported.package.len()});
-        return print_json(&doc);
+
+    let mut doc = report.to_json();
+    doc["archive"] = json!({
+        "path": path,
+        "bytes": bytes.len(),
+        "entries": exported.package.len(),
+        "sha256": sha256_hex(&bytes),
+    });
+    if let Some((dir, stats)) = &project {
+        doc["projectDir"] = json!({
+            "path": dir.display().to_string(),
+            "files": stats.files,
+            "bytes": stats.bytes,
+        });
     }
+
     let (total, in_prefab, as_asset, rejected) = report.totals();
-    println!(
+    let mut lines = Lines::new();
+    lines.add(format_args!(
         "wrote {} ({}), {} entries",
-        a.out.display(),
+        if path == "-" { "stdout" } else { &path },
         human_size(bytes.len() as u64),
         exported.package.len()
-    );
-    println!("objects {total}: {in_prefab} in prefabs, {as_asset} as assets, {rejected} rejected");
+    ));
+    lines.add(format_args!(
+        "objects {total}: {in_prefab} in prefabs, {as_asset} as assets, {rejected} rejected"
+    ));
     for (class, c) in &report.classes {
-        println!(
+        lines.add(format_args!(
             "  {class:<22} total {:>5}  prefab {:>5}  asset {:>5}  rejected {:>5}",
             c.total, c.in_prefab, c.as_asset, c.rejected
-        );
+        ));
     }
-    println!(
+    lines.add(format_args!(
         "unresolved: {} missing shaders, {} unresolved scripts, {} dropped reference kinds",
         report.missing_shaders.len(),
         report.unresolved_scripts.len(),
         report.dropped_refs.len()
-    );
-    Ok(())
+    ));
+    // Everything printed here describes what was written: that is a report, not a result.
+    Ok(match a.out {
+        Out::File(_) => Payload::with_report(doc, Lines::new(), lines),
+        Out::Stdout => Payload::binary(doc, bytes, lines),
+    })
 }
 
 /// Write the project tree (`<dir>/Assets/...` with `.meta` files) of a package.
-fn write_assets_dir(pkg: &Package, dir: &Path) -> Result<()> {
+fn write_assets_dir(pkg: &Package, dir: &Path) -> Result<ProjectStats> {
+    let mut stats = ProjectStats { files: 0, bytes: 0 };
     for (_, e) in pkg.entries() {
         let target = dir.join(&e.pathname);
         let meta = dir.join(format!("{}.meta", e.pathname));
         match &e.asset_bytes {
             Some(b) => {
                 if let Some(parent) = target.parent() {
-                    std::fs::create_dir_all(parent)?;
+                    std::fs::create_dir_all(parent).write()?;
                 }
                 std::fs::write(&target, b)
-                    .with_context(|| format!("writing {}", target.display()))?;
+                    .with_context(|| format!("writing {}", target.display()))
+                    .write()?;
+                stats.files += 1;
+                stats.bytes += b.len() as u64;
             }
-            None => std::fs::create_dir_all(&target)?,
+            None => std::fs::create_dir_all(&target).write()?,
         }
-        std::fs::write(&meta, e.meta.text())
-            .with_context(|| format!("writing {}", meta.display()))?;
+        let text = e.meta.text();
+        std::fs::write(&meta, text)
+            .with_context(|| format!("writing {}", meta.display()))
+            .write()?;
+        stats.files += 1;
+        stats.bytes += text.len() as u64;
     }
-    Ok(())
+    Ok(stats)
+}
+
+/// Parse a `.unitypackage` held in memory.
+fn open(src: &Source) -> Result<Package> {
+    Package::from_bytes(&src.bytes)
+        .with_context(|| format!("reading {}", src.label()))
+        .input()
 }
 
 /// Describe the entries of a `.unitypackage`.
-pub fn read(file: &Path, json: bool) -> Result<()> {
-    let pkg = Package::read(file)?;
+pub fn read(src: &Source) -> Result<Payload> {
+    let pkg = open(src)?;
     let problems = pkg.problems();
     let entries: Vec<Value> = pkg
         .entries()
@@ -107,31 +178,66 @@ pub fn read(file: &Path, json: bool) -> Result<()> {
                    "preview": e.preview.as_ref().map(Vec::len)})
         })
         .collect();
-    if json {
-        return print_json(&json!({"entries": entries, "problems": problems,
-                                  "skipped": pkg.skipped()}));
-    }
+
+    // The listing is the result; the tally and the problems are its report.
+    let mut lines = Lines::new();
     for e in &entries {
-        println!(
+        lines.add(format_args!(
             "{} {:>10}  {}",
             e["guid"].as_str().unwrap_or(""),
             e["bytes"]
                 .as_u64()
                 .map_or("folder".to_owned(), |b| b.to_string()),
             e["pathname"].as_str().unwrap_or("")
-        );
+        ));
     }
-    println!("{} entries, {} problems", entries.len(), problems.len());
+    let mut report = Lines::new();
+    report.add(format_args!(
+        "{} entries, {} problems",
+        entries.len(),
+        problems.len()
+    ));
     for p in &problems {
-        println!("  problem: {p}");
+        report.add(format_args!("  problem: {p}"));
     }
-    Ok(())
+
+    let doc = json!({
+        "package": src.label(),
+        "entries": entries,
+        "problems": problems,
+        "skipped": pkg.skipped(),
+    });
+    Ok(Payload::with_report(doc, lines, report))
 }
 
 /// Extract a `.unitypackage` to `<out>/<guid>/...`.
-pub fn unpack(file: &Path, out: &Path) -> Result<()> {
-    let pkg = Package::read(file)?;
-    pkg.unpack(out)?;
-    println!("unpacked {} entries to {}", pkg.len(), out.display());
-    Ok(())
+pub fn unpack(src: &Source, out: &Path) -> Result<Payload> {
+    let pkg = open(src)?;
+    pkg.unpack(out).write()?;
+    let count = pkg.len();
+    let entries: Vec<Value> = pkg
+        .entries()
+        .map(|(g, e)| {
+            json!({
+                "guid": g.as_str(),
+                "pathname": e.pathname,
+                "dir": out.join(g.as_str()).display().to_string(),
+                "bytes": e.asset_bytes.as_ref().map(Vec::len),
+                "sha256": e.asset_bytes.as_deref().map(sha256_hex),
+            })
+        })
+        .collect();
+    let doc = json!({
+        "package": src.label(),
+        "out": out.display().to_string(),
+        "entryCount": count,
+        "entries": entries,
+    });
+    // The unpacked tree is the result; the tally of what was written is its report.
+    let mut lines = Lines::new();
+    lines.add(format_args!(
+        "unpacked {count} entries to {}",
+        out.display()
+    ));
+    Ok(Payload::with_report(doc, Lines::new(), lines))
 }

@@ -22,6 +22,9 @@ crates/unity-export/    bundle -> `.unitypackage` (deps: unity-io, unity-model, 
   tests/                determinism, structure, fidelity, texture output, shape diff
 crates/vrchat-cli/      the `vrchat` binary
   src/cli.rs            `avatar`, `package`, `package-read`, `package-unpack`
+  src/output.rs         the output contract: `Payload`, `emit` (stdout data, stderr human text)
+  src/diag.rs           `VRCHAT_LOG` diagnostics, on stderr
+  src/error.rs          failure kinds, exit codes, the `--json` error envelope
   src/cmd/avatar.rs     humanoid bones and `m_TOS` paths resolved against the scene graph
   src/cmd/package.rs    `.unitypackage` write, list and unpack
 ```
@@ -33,10 +36,69 @@ crates/vrchat-cli/      the `vrchat` binary
 | `vrchat avatar <bundle> [--json]` | humanoid bones resolved to rig nodes by bone name, TOS paths resolved |
 | `vrchat package <bundle> --out F.unitypackage [--assets-dir DIR] [--shader-map JSON] [--script-map JSON] [--json]` | export the bundle as a `.unitypackage`; `--assets-dir` also writes the project tree (`Assets/...` + `.meta`) |
 | `vrchat package-read <file> [--json]` | entries (guid, pathname, importer, size) and structural problems |
-| `vrchat package-unpack <file> --out DIR` | writes `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
+| `vrchat package-unpack <file> --out DIR [--json]` | writes `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
 
 Input is always a UnityFS bundle (`.vrca .unity3d .bundle .bytes .ab`). Unity project text assets
 are the core `unity` tool's business.
+
+## Output contract
+
+**stdout is data only.** It carries either exactly one JSON document (`--json`) or the produced
+file's bytes (`--out -` without `--json`), and nothing else — one trailing newline at most.
+**Everything human-readable goes to stderr**, in both modes: the human result text, tables,
+reports of what was written, progress, warnings, log lines, `--help`/`--version`, and the human
+error. So without `--json` a command that only reports leaves stdout empty, and a command that
+writes a file leaves stdout empty unless `--out -`.
+
+For an AI caller: stdout is data only (JSON with `--json`, file bytes with `--out -`); read
+stderr for everything a human reads; on failure stdout is `{"error":"please read stderr"}` and
+stderr holds the error object.
+
+`--json` is global: `vrchat --json <sub> …` and `vrchat <sub> … --json` are the same command.
+The document is buffered and written once, after all fallible work, so a failure never leaves a
+partial document behind. Keys are lowerCamelCase; a command that writes files names them, with
+byte counts and sha256.
+
+```sh
+vrchat avatar  B.vrca --json            # {"avatarCount":1,"avatars":[{"name":…,"humanBones":[…],"skeleton":[…]}]}
+vrchat package B.vrca --out F.unitypackage --json
+                                        # {"bundleName":…,"totals":{…},"classes":[…],"assets":[…],"archive":{…},"references":{…}}
+vrchat package-read F.unitypackage --json
+                                        # {"package":…,"entries":[{"guid":…,"pathname":…,"bytes":…}],"problems":[],"skipped":…}
+vrchat package-unpack F.unitypackage --out DIR --json
+                                        # {"package":…,"out":…,"entryCount":2440,"entries":[{"guid":…,"pathname":…,"bytes":…,"sha256":…}]}
+```
+
+`--out -` and `--json` cannot both own stdout: that combination is a usage error.
+
+### Diagnostics
+
+`VRCHAT_LOG` sets the stderr log level: `off`, `error`, `warn` (the default), `info`, `debug`
+(`trace` counts as `debug`). Log lines are `[level] …` on stderr and never on stdout.
+
+### Exit codes
+
+| code | meaning |
+|---|---|
+| 0 | success |
+| 1 | nothing to report (reserved; no command means this today) |
+| 2 | usage: bad command line (`kind: "usage"`) |
+| 3 | input: an input could not be read, parsed or understood (`kind: "input"`) |
+| 4 | io: a file or stream could not be written, or a stream read failed (`kind: "write"`, `"io"`) |
+| 5 | internal: a bug in the tool (`kind: "internal"`) |
+
+### Failures
+
+With `--json` a failure prints exactly one line on stdout, `{"error":"please read stderr"}`,
+and one JSON object on stderr:
+
+```json
+{"error":{"message":"reading /nope/b.vrca: No such file or directory","kind":"input","command":"avatar","hint":"check the input path"}}
+```
+
+`message` is the same text the human form prints after `error: `; `hint` appears only when there
+is a suggestion. Without `--json` the failure is `error: <message>` on stderr and stdout stays
+empty.
 
 ## Build and test
 

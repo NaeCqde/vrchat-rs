@@ -2,47 +2,220 @@
 //! `.unitypackage` export from an avatar bundle.
 //!
 //! The input of every subcommand is a UnityFS bundle (`.vrca .unity3d .bundle .bytes .ab`);
-//! Unity project text assets are the core `unity` tool's business.
+//! Unity project text assets are the core `unity` tool's business. A file argument may be `-`
+//! to read it from stdin.
 //!
-//! Every subcommand takes `--json` and then prints exactly one JSON document on stdout
-//! (nothing else); without it a compact human-readable form is printed. Diagnostics go
-//! to stderr and any failure exits non-zero.
+//! # Output contract
+//!
+//! * stdout is data only: with `--json` exactly one JSON document (one trailing newline),
+//!   with `--out -` the produced file's bytes. Never anything else.
+//! * stderr carries everything human-readable: the result text, reports of what was written,
+//!   progress, warnings, logs (`VRCHAT_LOG`), help, and the human error.
+//! * The payload is buffered and written once, after all fallible work, so a failure never
+//!   leaves a partial document on stdout.
+//! * A failure with `--json` prints one `{"error":{...}}` object, with identical bytes, on
+//!   stdout and stderr; a caller tells success from failure by the `error` key and the exit
+//!   code. Without `--json` errors stay on stderr.
+//! * Exit codes: 0 success, 1 "nothing to report" (no command means this today), 2 usage,
+//!   3 input, 4 io (writing included), 5 internal. See `README.md`.
 
 mod cli;
 mod cmd;
+mod diag;
+mod error;
+mod input;
 mod output;
 
-use anyhow::Result;
-use clap::Parser;
-use cli::{Cli, Cmd};
+use clap::{CommandFactory, FromArgMatches};
+use cli::{Cli, Cmd, Out};
+use error::{Error, Kind, Result};
+use input::{Format, Source, Stdin};
+use output::Payload;
+use std::ffi::OsString;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
-fn run(cli: Cli) -> Result<()> {
-    match cli.cmd {
-        Cmd::Avatar { bundle, json } => cmd::avatar::run(&bundle, json),
+/// Where the produced `.unitypackage` goes, checked against the output rules of `--json`.
+fn package_out(out: Option<&Out>, json: bool) -> Result<Out> {
+    match (out, json) {
+        (Some(Out::File(p)), _) => Ok(Out::File(p.clone())),
+        (None, true) => Err(Error::usage(
+            "with --json the .unitypackage has to go to a file, which is missing",
+            "pass --out <file>",
+        )),
+        (Some(Out::Stdout), true) => Err(Error::usage(
+            "--out - puts the .unitypackage on stdout, where --json needs its document",
+            "pass --out <file> or drop --json",
+        )),
+        (Some(Out::Stdout) | None, false) => Ok(Out::Stdout),
+    }
+}
+
+/// The unpack directory: a directory, never stdout.
+fn unpack_out(out: &Path) -> Result<PathBuf> {
+    if out == Path::new("-") {
+        return Err(Error::usage(
+            "--out - asks for a directory on stdout, which is not a file",
+            "pass a directory",
+        ));
+    }
+    Ok(out.to_path_buf())
+}
+
+/// Read an optional `--shader-map` / `--script-map` input.
+fn map(
+    arg: Option<&Path>,
+    forced: Option<Format>,
+    what: &'static str,
+    stdin: &Stdin,
+) -> Result<Option<Source>> {
+    match arg {
+        Some(p) => input::read(p, Format::Json, forced, what, stdin).map(Some),
+        None => Ok(None),
+    }
+}
+
+fn run(cli: &Cli) -> Result<Payload> {
+    let forced = cli.as_format;
+    let stdin = Stdin::new();
+    match &cli.cmd {
+        Cmd::Avatar { bundle } => {
+            let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin)?;
+            cmd::avatar::run(&bundle)
+        }
         Cmd::Package {
             bundle,
             out,
             assets_dir,
             shader_map,
             script_map,
-            json,
-        } => cmd::package::run(&cmd::package::Args {
-            bundle,
-            out,
-            assets_dir,
-            shader_map,
-            script_map,
-            json,
-        }),
-        Cmd::PackageRead { file, json } => cmd::package::read(&file, json),
-        Cmd::PackageUnpack { file, out } => cmd::package::unpack(&file, &out),
+        } => {
+            // The output rules come first: they must fail before stdin is read.
+            let out = package_out(out.as_ref(), cli.json)?;
+            let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin)?;
+            let shader_map = map(shader_map.as_deref(), forced, "the shader map", &stdin)?;
+            let script_map = map(script_map.as_deref(), forced, "the script map", &stdin)?;
+            cmd::package::run(&cmd::package::Args {
+                bundle: &bundle,
+                out: &out,
+                assets_dir: assets_dir.as_deref(),
+                shader_map: shader_map.as_ref(),
+                script_map: script_map.as_ref(),
+            })
+        }
+        Cmd::PackageRead { file } => {
+            let file = input::read(file, Format::Package, forced, "the package", &stdin)?;
+            cmd::package::read(&file)
+        }
+        Cmd::PackageUnpack { file, out } => {
+            let dir = unpack_out(out)?;
+            let file = input::read(file, Format::Package, forced, "the package", &stdin)?;
+            cmd::package::unpack(&file, &dir)
+        }
+    }
+}
+
+/// The subcommand named anywhere in a raw command line, else the tool name itself.
+///
+/// Used before a successful parse: a usage error still reports which subcommand it is about.
+fn named_subcommand(command: &clap::Command, raw: &[OsString]) -> String {
+    let names: Vec<&str> = command
+        .get_subcommands()
+        .map(clap::Command::get_name)
+        .collect();
+    raw.iter()
+        .filter_map(|a| a.to_str())
+        .find(|a| names.contains(a))
+        .map_or_else(|| command.get_name().to_owned(), str::to_owned)
+}
+
+/// Parse the command line. `--json` turns colour off, so JSON mode is plain text everywhere.
+fn parse(raw: &[OsString], json: bool) -> std::result::Result<Cli, (clap::Error, String)> {
+    let mut command = Cli::command();
+    if json {
+        command = command.color(clap::ColorChoice::Never);
+    }
+    let name = named_subcommand(&command, raw);
+    let argv = std::iter::once(OsString::from("vrchat")).chain(raw.iter().cloned());
+    match command.try_get_matches_from(argv) {
+        Ok(matches) => Cli::from_arg_matches(&matches).map_err(|e| (e, name)),
+        Err(e) => Err((e, name)),
+    }
+}
+
+/// The one line a `--json` failure leaves on stdout: the details are on stderr.
+const FAILURE_MARKER: &str = "{\"error\":\"please read stderr\"}";
+
+/// Write one line to stdout and flush it: a failure still has to deliver its marker.
+fn write_marker() {
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(FAILURE_MARKER.as_bytes());
+    let _ = out.write_all(b"\n");
+    let _ = out.flush();
+}
+
+/// Report a failure and exit: the marker on stdout and the envelope on stderr with `--json`,
+/// else `error: ...` on stderr as before.
+fn fail(e: &Error, command: &str, json: bool) -> ! {
+    if json {
+        let doc = error::envelope(&e.message(), e.kind(), command, e.hint().as_deref());
+        write_marker();
+        eprintln!("{doc}");
+    } else {
+        eprintln!("error: {}", e.message());
+    }
+    std::process::exit(e.kind().exit_code());
+}
+
+/// Report a usage failure: clap's text without its `error: ` prefix, plus clap's suggestion.
+fn usage_failure(e: &clap::Error, command: &str) -> ! {
+    let text = e.to_string();
+    let message = text
+        .strip_prefix("error: ")
+        .unwrap_or(text.as_str())
+        .trim_end();
+    let hint = error::usage_hint(e);
+    let doc = error::envelope(message, Kind::Usage, command, hint.as_deref());
+    write_marker();
+    eprintln!("{doc}");
+    std::process::exit(Kind::Usage.exit_code());
+}
+
+/// Print clap's own text (help, version) on stderr and exit successfully.
+///
+/// Help is human-readable, so it belongs on stderr with every other human text: stdout stays
+/// empty and a caller can always parse stdout as data.
+fn human_text(e: &clap::Error) -> ! {
+    let mut err = std::io::stderr().lock();
+    let _ = err.write_all(e.to_string().as_bytes());
+    let _ = err.flush();
+    std::process::exit(0);
+}
+
+/// Handle a clap failure: help and version as human text on stderr, a usage error as `error:`
+/// (or the envelope with `--json`).
+fn parse_failure(e: &clap::Error, command: &str, json: bool) -> ! {
+    use clap::error::ErrorKind;
+    match e.kind() {
+        ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => human_text(e),
+        _ if json => usage_failure(e, command),
+        _ => e.exit(),
     }
 }
 
 fn main() {
-    let cli = Cli::parse();
-    if let Err(e) = run(cli) {
-        eprintln!("error: {e:#}");
-        std::process::exit(1);
+    let raw: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let json = raw.iter().any(|a| a == "--json");
+    let cli = match parse(&raw, json) {
+        Ok(cli) => cli,
+        Err((e, command)) => parse_failure(&e, &command, json),
+    };
+    let (json, command) = (cli.json, cli.cmd.name());
+    let payload = match run(&cli) {
+        Ok(p) => p,
+        Err(e) => fail(&e, command, json),
+    };
+    if let Err(e) = output::emit(payload, json) {
+        fail(&e, command, json);
     }
 }
