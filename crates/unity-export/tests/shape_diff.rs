@@ -17,7 +17,10 @@ fn fixture(name: &str) -> Vec<UnityDocument> {
 
 /// Every document of the exported package whose class id is `class_id`.
 fn exported(class_id: i32) -> Option<Vec<UnityDocument>> {
-    let bundle = Bundle::open(SAMPLE_B).ok()?;
+    let Ok(bundle) = Bundle::open(SAMPLE_B) else {
+        eprintln!("skipping: {SAMPLE_B} is missing");
+        return None;
+    };
     let out = export(&bundle, "sample_b", &Options::default()).expect("export");
     let mut docs = Vec::new();
     for (_, e) in out.package.entries() {
