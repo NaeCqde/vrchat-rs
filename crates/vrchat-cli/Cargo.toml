@@ -1,0 +1,21 @@
+[package]
+name = "vrchat-cli"
+description = "`vrchat` command line tool: VRChat avatar rig inspection and .unitypackage export from a bundle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "vrchat"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+unity-io = { path = "../../../unity-rs/crates/unity-io" }
+unity-model = { path = "../../../unity-rs/crates/unity-model" }
+unity-package = { path = "../../../unity-rs/crates/unity-package" }
+unity-rig = { path = "../unity-rig" }
+unity-export = { path = "../unity-export" }
