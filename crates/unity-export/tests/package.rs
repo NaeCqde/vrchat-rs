@@ -14,7 +14,7 @@ const SAMPLE_A: &str = "/tmp/sm4task/sample_a.bundle";
 
 fn run(path: &str, name: &str) -> Option<(Bundle, Exported)> {
     if !std::path::Path::new(path).is_file() {
-        eprintln!("skipped: {path} is missing");
+        eprintln!("skipping: {path} is missing");
         return None;
     }
     let bundle = Bundle::open(path).unwrap();

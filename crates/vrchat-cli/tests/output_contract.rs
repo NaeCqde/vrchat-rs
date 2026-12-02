@@ -20,9 +20,13 @@ fn bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_vrchat"))
 }
 
-/// Whether the sample bundle is there.
+/// Whether the sample bundle is there; the runs that need it return early (with a note) when not.
 fn sample() -> bool {
-    Path::new(SAMPLE_B).is_file()
+    let present = Path::new(SAMPLE_B).is_file();
+    if !present {
+        eprintln!("skipping: {SAMPLE_B} is missing");
+    }
+    present
 }
 
 /// Run the binary.
