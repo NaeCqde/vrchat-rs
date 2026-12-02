@@ -11,7 +11,9 @@ use unity_rig::resolve_humanoid;
 
 #[test]
 fn avatar_resolves_53_humanoid_bones() {
-    let bundle = common::open("sample_b.bundle");
+    let Some(bundle) = common::open("sample_b.bundle") else {
+        return;
+    };
     let resolver = Resolver::new(&bundle);
     let scene = Scene::build(&resolver).expect("scene");
     let avatar_obj = resolver.of_class(ids::AVATAR);

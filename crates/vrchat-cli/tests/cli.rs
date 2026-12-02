@@ -23,6 +23,15 @@ fn json_of(args: &[&str]) -> serde_json::Value {
     serde_json::from_slice(&out.stdout).expect("one JSON document")
 }
 
+/// Whether the sample bundle is there; a test that needs it returns early (with a note) when not.
+fn sample() -> bool {
+    let present = std::path::Path::new(SAMPLE_B).is_file();
+    if !present {
+        eprintln!("skipping: {SAMPLE_B} is missing");
+    }
+    present
+}
+
 /// A fresh scratch directory under the system temp dir.
 fn temp_dir(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("vrchat-{tag}-{}", std::process::id()));
@@ -32,7 +41,7 @@ fn temp_dir(tag: &str) -> PathBuf {
 
 #[test]
 fn avatar_resolves_every_humanoid_bone() {
-    if !std::path::Path::new(SAMPLE_B).is_file() {
+    if !sample() {
         return;
     }
     let a = json_of(&["avatar", SAMPLE_B, "--json"]);
@@ -44,7 +53,7 @@ fn avatar_resolves_every_humanoid_bone() {
 
 #[test]
 fn package_read_and_unpack_agree_with_package() {
-    if !std::path::Path::new(SAMPLE_B).is_file() {
+    if !sample() {
         return;
     }
     let dir = temp_dir("package");
