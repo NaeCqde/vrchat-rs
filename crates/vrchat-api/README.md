@@ -15,7 +15,8 @@ VRChat の REST API(`https://api.vrchat.cloud/api/1`)を叩くための土台。
 ```rust
 use vrchat_api::{Client, Error};
 
-fn main() -> Result<(), Error> {
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Error> {
     let mut client = Client::builder()
         .user_agent("my-app/1.0")
         .cookie("auth=...")                                  // ログインで得た Cookie
@@ -24,26 +25,29 @@ fn main() -> Result<(), Error> {
         .build();
 
     // セッションが切れた(401)ときに 1 回だけ呼ばれる。ここでログインし直して
-    // Cookie を入れ直すと、同じリクエストがもう一度送られる。
+    // Cookie を入れ直すと、同じリクエストがもう一度送られる。中で IO を待ってよい。
     client.on_unauthorized(|client| {
-        client.set_cookie("auth=...");                        // 実際はログインの結果
-        Ok(())
+        Box::pin(async move {
+            client.set_cookie("auth=...");                    // 実際はログインの結果
+            Ok(())
+        })
     });
 
-    let me: serde_json::Value = client.get("/users/me").send()?.json()?;
+    let me: serde_json::Value = client.get("/users/me").send().await?.json()?;
     println!("{}", me["displayName"]);
 
     let response = client
         .post("/avatars")
         .query("n", "100")
         .json(&serde_json::json!({ "name": "x" }))
-        .send()?;
+        .send()
+        .await?;
     println!("{} {}", response.status, response.text());
     Ok(())
 }
 ```
 
-リクエストは `client.get/post/put/patch/delete(path)` で組み立て、`.send()` で送る。
+リクエストは `client.get/post/put/patch/delete(path)` で組み立て、`.send().await` で送る。
 
 | ビルダ | 中身 |
 | --- | --- |
@@ -138,6 +142,8 @@ fn main() -> Result<(), Error> {
 テストでは実時間を待たずに「どれだけ待ったか」を検証できる:
 
 ```rust
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use vrchat_api::Clock;
@@ -146,9 +152,13 @@ struct FakeClock { base: Instant, elapsed: Mutex<Duration>, sleeps: Mutex<Vec<Du
 
 impl Clock for FakeClock {
     fn now(&self) -> Instant { self.base + *self.elapsed.lock().unwrap() }
-    fn sleep(&self, d: Duration) {
-        *self.elapsed.lock().unwrap() += d;
-        self.sleeps.lock().unwrap().push(d);
+    fn sleep(&self, d: Duration) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        let elapsed = self.elapsed.clone();
+        let sleeps = self.sleeps.clone();
+        Box::pin(async move {
+            *elapsed.lock().unwrap() += d;
+            sleeps.lock().unwrap().push(d);
+        })
     }
 }
 ```
@@ -167,23 +177,19 @@ impl Clock for FakeClock {
 | `min_interval = 200 ms` で 3 連続 | 送信時刻 0 ms, 200 ms, 400 ms |
 | 401 → 200(フックあり) | フック 1 回、2 回目の Cookie が新しいもの |
 
-## HTTP の依存: `ureq`(rustls、ブロッキング)
+## HTTP の依存: `reqwest`(rustls、非同期)
 
-`reqwest` ではなく **`ureq` 3.5(default features: rustls + gzip)** を選んだ。理由:
+**`reqwest` 0.12(default features を外し `rustls-tls`、`http2`、`charset`)** を使う。
 
-- この土台を使うのは CLI / バッチで、1 リクエストずつ順に待つ作りなので非同期の
-  ランタイム(`tokio`)を要求しない。ブロッキングで十分で、`rt-multi-thread` ぶんの
-  依存も実行時スレッドも増えない。
-- rustls なので OpenSSL(ビルド環境依存)を持ち込まない。`reqwest` + rustls より
-  依存が少ない。
-- 接続と読みのタイムアウトが別々に設定できる(`timeout_connect` / `timeout_send_body` /
-  `timeout_recv_body`)ので、大きなアップロードを切らずに済む。
-- ステータスをエラーにしない設定(`http_status_as_error(false)`)があるので、429 / 401 /
-  5xx をそのまま自分で扱える。
+- この土台を使うのは GUI と CLI で、どちらも `tokio` のランタイムで動く。待ちを async にすると、
+  呼び出し側のスレッドを塞がない。
+- rustls なので OpenSSL(ビルド環境依存)を持ち込まない。
+- リダイレクトは追わない(`Policy::none()`)。接続と読みのタイムアウトはビルダで設定し、
+  リクエスト単位の上限は `.timeout()` で上書きする。
+- ステータスはエラーにしない(`error_for_status` を呼ばない)ので、429 / 401 / 5xx をそのまま
+  自分で扱える。
 
-増えた依存はワークスペースの `[workspace.dependencies]` に書いてある(`ureq`、`serde`)。
-`tokio` は入れていない。非同期が要る呼び出し側は、この crate を `spawn_blocking` などで
-包むことになる。
+待機は `Clock` を通す(`SystemClock` は `tokio::time::sleep`)。テストは実時間を待たない。
 
 ## 制限
 

@@ -4,8 +4,6 @@ English | [日本語](README.md)
 
 A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` files. The `vrchat` command inspects a bundle's rigs and exports the bundle as a `.unitypackage` a Unity project can import.
 
-The repository does not build alone: `../unity-rs` has to be checked out next to it. Reading and writing bundles and text assets, the typed model and the scene graph live in the `unity-rs` crates.
-
 ## Crates
 
 | Crate | Kind | What it holds |
@@ -26,7 +24,7 @@ The `unity-rs` crates are path dependencies:
 External crates:
 
 - `anyhow` 1.0, `clap` 4.6 (derive), `serde` 1.0, `serde_json` 1.0
-- `ureq` 3.5 (rustls, blocking) — used by `vrchat-api` only; there is no `tokio`
+- `reqwest` 0.12 (rustls, http2) and `tokio` 1.54 — the HTTP and the waits in `vrchat-api`, the file IO in the CLI
 - `png` 0.18 — a dev-dependency of `unity-export` tests
 
 ## Commands
@@ -110,7 +108,7 @@ A failure with `--json` writes one line `{"error":"please read stderr"}` on stdo
 
 ### vrchat-api
 
-A `Client` is one session (its cookie and SDK headers), one retry policy and one request interval. Requests are built with `client.get/post/put/patch/delete(path)`, given `.query()`, `.header()`, `.json()`, `.form()`, `.body()` or `.timeout()`, and sent with `.send()`. A response has `status`, `headers` and `body`, and offers `.text()` and `.json::<T>()`.
+A `Client` is one session (its cookie and SDK headers), one retry policy and one request interval. Requests are built with `client.get/post/put/patch/delete(path)`, given `.query()`, `.header()`, `.json()`, `.form()`, `.body()` or `.timeout()`, and sent with `.send().await`. A response has `status`, `headers` and `body`, and offers `.text()` and `.json::<T>()`.
 
 - a 429 is waited out with `Retry-After` (plus a 5-second margin by default) or `rate_limit_wait`, up to `rate_limit_tries` waits
 - a 5xx or a communication error is retried with an exponential backoff (500 ms doubling, capped at 30 s, with jitter) up to `max_attempts` attempts
@@ -123,6 +121,8 @@ Limits: the real API has not been called yet (the tests use a fake server on `12
 
 ## Build and test
 
+Check `unity-rs` out next to this repository first.
+
 ```sh
 cargo build --release
 cargo test  --release
@@ -130,7 +130,7 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-There are 61 tests. A test that needs a sample bundle skips itself when `/tmp/sm4task/sample_a.bundle` and `/tmp/sm4task/sample_b.bundle` are missing.
+There are 63 tests. A test that needs a sample bundle skips itself when `/tmp/sm4task/sample_a.bundle` and `/tmp/sm4task/sample_b.bundle` are missing.
 
 Release builds use `lto = true` and `codegen-units = 1`.
 
