@@ -72,7 +72,7 @@ A bundle's type tree is the runtime layout: it lacks the editor header and `seri
 
 Every `PPtr` becomes `{fileID, guid, type}` towards the asset its target landed in. A reference that cannot be wired is kept in the report, never dropped silently.
 
-The shader and script tables are shipped with the crate and used by default (316 shaders, 77 scripts). Tables passed with `--shader-map` and `--script-map` are layered over them.
+The shader and script tables are shipped with the crate and used by default (316 shaders, 72 scripts). Tables passed with `--shader-map` and `--script-map` are layered over them.
 
 `package --json` returns the report as one JSON document with the keys `bundleName`, `pathnameScheme`, `totals`, `classes`, `assets`, `references`, `rejected` and `unresolved`. `unresolved` holds `missingShader`, `unresolvedScript` and `droppedReference`.
 
