@@ -1,0 +1,38 @@
+{
+  "VRC.Core.PipelineManager": {
+    "fileID": -1427037861,
+    "guid": "4ecd63eff847044b68db9453ce219299"
+  },
+  "VRC.SDK3.Avatars.Components.VRCAvatarDescriptor": {
+    "fileID": 542108242,
+    "guid": "67cc4cb7839cd3741b63733d5adf0442"
+  },
+  "VRC.SDK3.Avatars.Components.VRCSpatialAudioSource": {
+    "fileID": 1610797297,
+    "guid": "67cc4cb7839cd3741b63733d5adf0442"
+  },
+  "VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters": {
+    "fileID": -1506855854,
+    "guid": "67cc4cb7839cd3741b63733d5adf0442"
+  },
+  "VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu": {
+    "fileID": -340790334,
+    "guid": "67cc4cb7839cd3741b63733d5adf0442"
+  },
+  "VRC.SDK3.Dynamics.Contact.Components.VRCContactReceiver": {
+    "fileID": -1450912254,
+    "guid": "80f1b8067b0760e4bb45023bc2e9de66"
+  },
+  "VRC.SDK3.Dynamics.Contact.Components.VRCContactSender": {
+    "fileID": -802764141,
+    "guid": "80f1b8067b0760e4bb45023bc2e9de66"
+  },
+  "VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone": {
+    "fileID": 1661641543,
+    "guid": "2a2c05204084d904aa4945ccff20d8e5"
+  },
+  "VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBoneCollider": {
+    "fileID": -1631200402,
+    "guid": "2a2c05204084d904aa4945ccff20d8e5"
+  }
+}
