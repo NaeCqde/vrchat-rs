@@ -108,6 +108,33 @@ async fn run(cli: &Cli) -> Result<Payload> {
             })
             .await
         }
+        Cmd::Recover {
+            bundle,
+            out,
+            assets_dir,
+            shader_map,
+            script_map,
+        } => {
+            // The output rules come first: they must fail before stdin is read. This command
+            // always writes a project tree too, so the package never goes to stdout.
+            if out.as_ref() == Some(&Out::Stdout) {
+                return Err(Error::usage(
+                    "--out - puts the .unitypackage on stdout, which `recover` never does",
+                    "pass --out <file>, or use `vrchat package --out -`",
+                ));
+            }
+            let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin).await?;
+            let shader_map = map(shader_map.as_deref(), forced, "the shader map", &stdin).await?;
+            let script_map = map(script_map.as_deref(), forced, "the script map", &stdin).await?;
+            cmd::recover::run(&cmd::recover::Args {
+                bundle: &bundle,
+                out: out.as_ref(),
+                assets_dir: assets_dir.as_deref(),
+                shader_map: shader_map.as_ref(),
+                script_map: script_map.as_ref(),
+            })
+            .await
+        }
         Cmd::PackageRead { file } => {
             let file = input::read(file, Format::Package, forced, "the package", &stdin).await?;
             cmd::package::read(&file)

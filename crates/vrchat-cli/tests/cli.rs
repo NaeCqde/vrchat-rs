@@ -108,3 +108,43 @@ fn a_missing_input_exits_non_zero() {
         serde_json::from_slice(&out.stderr).expect("the failure envelope is one document");
     assert_eq!(doc["error"]["kind"], "input");
 }
+
+/// `recover` writes `<name>.unitypackage` and `<name>/` beside the working directory, and the
+/// shipped tables resolve most shader and script names on their own.
+#[test]
+fn recover_writes_the_package_and_the_project_tree() {
+    if !sample() {
+        return;
+    }
+    let dir = temp_dir("recover");
+    std::fs::create_dir_all(&dir).expect("scratch dir");
+    let out = Command::new(bin())
+        .args(["--json", "recover", SAMPLE_B])
+        .current_dir(&dir)
+        .output()
+        .expect("run vrchat");
+    assert!(
+        out.status.success(),
+        "vrchat recover failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let doc: serde_json::Value = serde_json::from_slice(&out.stdout).expect("one JSON document");
+    let package = dir.join("sample_b.unitypackage");
+    assert!(package.is_file(), "{} was not written", package.display());
+    assert!(dir.join("sample_b/Assets/sample_b").is_dir());
+    assert_eq!(doc["recover"]["projectDir"], "sample_b");
+    assert!(doc["totals"]["assets"].as_u64().unwrap_or(0) > 0);
+    assert!(doc["recover"]["unresolvedShaders"].is_number());
+}
+
+/// `recover` refuses `--out -`: the project tree is the point, and the package never goes to
+/// stdout here.
+#[test]
+fn recover_refuses_a_package_on_stdout() {
+    let out = Command::new(bin())
+        .args(["recover", SAMPLE_B, "--out", "-"])
+        .output()
+        .expect("run vrchat");
+    assert_eq!(out.status.code(), Some(2), "usage errors exit with 2");
+    assert!(out.stdout.is_empty());
+}

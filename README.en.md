@@ -8,12 +8,12 @@ A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` fil
 
 | Crate | Kind | What it holds |
 |---|---|---|
-| `crates/vrchat-cli` | binary `vrchat` | `avatar`, `package`, `package-read`, `package-unpack` |
+| `crates/vrchat-cli` | binary `vrchat` | `avatar`, `package`, `recover`, `package-read`, `package-unpack` |
 | `crates/unity-rig` | library | resolves humanoid bone names and `m_TOS` to scene graph nodes |
 | `crates/unity-export` | library | exports a bundle as a `.unitypackage` |
 | `crates/vrchat-api` | library | the foundation of a HTTP client for the VRChat REST API |
 
-`vrchat-api` has no command yet; these four are the whole subcommand surface.
+`vrchat-api` has no command yet; these five are the whole subcommand surface.
 
 ## Dependencies
 
@@ -35,6 +35,7 @@ External crates:
 |---|---|
 | `vrchat avatar <bundle>` | resolves each avatar's humanoid bones and `m_TOS` |
 | `vrchat package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | writes the `.unitypackage`; without `--out` it goes to stdout |
+| `vrchat recover <bundle>` | runs `package` with the defaults and writes something Unity can open (`<name>.unitypackage` and `<name>/`), then lists the names it could not resolve |
 | `vrchat package-read <file>` | lists the entries and the structural problems of a package |
 | `vrchat package-unpack <file> --out DIR` | extracts to `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
 
@@ -57,11 +58,21 @@ A pathname is `Assets/<bundle name>/<Class>/<name or path id>.<ext>`. A GUID is 
 
 A bundle's type tree is the runtime layout: it lacks the editor header and `serializedVersion`, and carries runtime-only fields. Unity may load such a document as an empty asset, so the `shape` module rewrites it in the key order Unity 2022.3 writes. The classes are Mesh, GameObject, Transform, SkinnedMeshRenderer, MeshRenderer, MeshFilter and Animator. The order is taken from `refmesh.asset` and `refprefab.prefab`, both saved by Unity itself.
 
+### Restoring in one step (`recover`)
+
+`vrchat recover B.vrca` is `package` with the defaults a person who just wants the avatar in Unity needs.
+
+- It writes `<bundle name>.unitypackage` and `<bundle name>/Assets/...` (a project tree) in the working directory; `--out` and `--assets-dir` move them.
+- The bundled shader and script tables are used as they are, so no map has to be passed; `--shader-map` and `--script-map` still layer over them.
+- The last lines on stderr list the **shader and script names the tables could not resolve**, with their reference counts: those are what Unity will show as missing. Zero of them is reported in one line.
+- `--out -` is a usage error: this command writes a project tree too, so the package never goes to stdout (`package --out -` does that).
+- With `--json` the `package` report gains a `recover` key (`projectDir`, `unresolvedShaders`, `unresolvedScripts`).
+
 ### References and the report
 
 Every `PPtr` becomes `{fileID, guid, type}` towards the asset its target landed in. A reference that cannot be wired is kept in the report, never dropped silently.
 
-The shader and script tables are shipped with the crate and used by default (279 shaders, 22 scripts). Tables passed with `--shader-map` and `--script-map` are layered over them.
+The shader and script tables are shipped with the crate and used by default (311 shaders, 22 scripts). Tables passed with `--shader-map` and `--script-map` are layered over them.
 
 `package --json` returns the report as one JSON document with the keys `bundleName`, `pathnameScheme`, `totals`, `classes`, `assets`, `references`, `rejected` and `unresolved`. `unresolved` holds `missingShader`, `unresolvedScript` and `droppedReference`.
 
