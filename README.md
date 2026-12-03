@@ -2,97 +2,142 @@
 
 [English](README.en.md) | 日本語
 
-VRChat のアバターと `.unitypackage` を扱う Rust 製 CLI です。bundle から humanoid と rig を解決し、`.unitypackage` を組み立て・読み取り・展開します。
+VRChat のアバターのバンドルを読み、`.unitypackage` を組み立てる Rust のワークスペースです。コマンド `vrchat` で、バンドル内のリグを調べ、バンドルを Unity プロジェクトに取り込める `.unitypackage` に書き出せます。
 
-コアのワークスペース `/Volumes/D/work/unity-rs` に**パス指定で**依存します（`unity-io`、`unity-model`、`unity-yaml`、`unity-yaml-bridge`、`unity-package`）。パース、型付きモデル、Unity のテキストアセット、バージョンの付け替えはコアにあります。このリポジトリが持つのは、アバターと rig の扱い、そして `.unitypackage` を組み立てる処理だけです。
+このリポジトリは単体ではビルドできません。隣に `../unity-rs` をチェックアウトしておく必要があります。バンドルとテキストアセットの読み書き、型付きモデル、シーングラフは `unity-rs` 側のクレートが持っています。
 
-```
-crates/unity-rig/       humanoid + skeleton binding (deps: unity-model, unity-io)
-  src/lib.rs            `resolve_humanoid`, `resolve_skeleton`, `HumanoidBinding`, `SkeletonBinding`
-  tests/humanoid.rs     every humanoid slot of the sample avatar maps to a rig node
-crates/unity-export/    bundle -> `.unitypackage` (deps: unity-io, unity-model, unity-package, unity-yaml*)
-  src/plan.rs           asset set, GUIDs, pathnames, owner table (bundle object -> asset + local file id)
-  src/prefab.rs         prefab membership: root Transform -> GameObject, components, children
-  src/link.rs           PPtr rewriting (`Linker`), shader/script resolution, reference statistics
-  src/convert.rs        object -> YAML document; Texture2D -> PNG + `TextureImport` (texture.rs)
-  src/names.rs, maps.rs deterministic GUIDs and pathnames; `--shader-map` / `--script-map` tables
-  src/report.rs         the manifest (`Report::to_json`)
-  src/shape/            the Unity-2022 asset layout the exporter targets (`specs`, `objects`, `pod`)
-  tests/                determinism, structure, fidelity, texture output, shape diff
-crates/vrchat-cli/      the `vrchat` binary
-  src/cli.rs            `avatar`, `package`, `package-read`, `package-unpack`
-  src/output.rs         the output contract: `Payload`, `emit` (stdout data, stderr human text)
-  src/diag.rs           `VRCHAT_LOG` diagnostics, on stderr
-  src/error.rs          failure kinds, exit codes, the `--json` error envelope
-  src/cmd/avatar.rs     humanoid bones and `m_TOS` paths resolved against the scene graph
-  src/cmd/package.rs    `.unitypackage` write, list and unpack
-```
+## クレート
+
+| クレート | 種別 | 内容 |
+|---|---|---|
+| `crates/vrchat-cli` | バイナリ `vrchat` | `avatar`、`package`、`package-read`、`package-unpack` |
+| `crates/unity-rig` | ライブラリ | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
+| `crates/unity-export` | ライブラリ | バンドルを `.unitypackage` に書き出す |
+| `crates/vrchat-api` | ライブラリ | VRChat REST API を叩く HTTP クライアントの土台 |
+
+`vrchat-api` はまだコマンドを持ちません。`vrchat` のサブコマンドは上の 4 つだけです。
+
+## 依存
+
+`unity-rs` のクレートにはパスで依存します。
+
+- `unity-io`、`unity-model`、`unity-package`、`unity-textures`、`unity-yaml`、`unity-yaml-bridge`
+
+外部クレートは次のとおりです。
+
+- `anyhow` 1.0、`clap` 4.6 (derive)、`serde` 1.0、`serde_json` 1.0
+- `ureq` 3.5 (rustls、ブロッキング) — `vrchat-api` だけが使います。`tokio` は入れていません
+- `png` 0.18 — `unity-export` のテスト用 (dev-dependency)
 
 ## コマンド
 
+`--json` と `--as <bundle|package|json>` はグローバルです。`vrchat --json avatar B` と `vrchat avatar B --json` は同じ意味になります。`--as` は、標準入力や拡張子の無い入力の形式を内容から判別できないときに使います。
+
 | コマンド | 内容 |
 |---|---|
-| `vrchat avatar <bundle> [--json]` | humanoid のボーンをボーン名で rig のノードに解決し、TOS のパスも解決する |
-| `vrchat package <bundle> [--out F.unitypackage] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON] [--json]` | bundle を `.unitypackage` にエクスポートする。`--assets-dir` を付けるとプロジェクトツリー（`Assets/...` + `.meta`）も書き出す |
-| `vrchat package-read <file> [--json]` | エントリ（guid、pathname、インポーター、サイズ）と構造上の問題 |
-| `vrchat package-unpack <file> --out DIR [--json]` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` を書き出す |
+| `vrchat avatar <bundle>` | アバターごとに humanoid のボーンと `m_TOS` を解決する |
+| `vrchat package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す。`--out` を省くと標準出力に書く |
+| `vrchat package-read <file>` | エントリの一覧と、パッケージの構造上の問題を出す |
+| `vrchat package-unpack <file> --out DIR` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` に展開する |
 
-入力は常に UnityFS の bundle（`.vrca .unity3d .bundle .bytes .ab`）、または標準入力の `-` です。`-` の入力を判別できないときは、グローバルの `--as bundle|package|json` がその形式を指定します。Unity プロジェクトのテキストアセットは、コアの `unity` ツールの担当です。
+入力はバンドル (`.vrca`、`.unity3d`、`.bundle`、`.bytes`、`.ab`)、`.unitypackage`、JSON の対応表のいずれかです。`-` を渡すと標準入力を読みます。`--json` を付けた `package` は `--out` が必須で、ファイル以外を指すと使用方法のエラーになります。
+
+### `package` が書き出すもの
+
+- ルートの Transform ごとに 1 つの `.prefab`
+- `.mat`、`.anim`、`.controller`、`.mask`
+- Mesh、Avatar、ScriptableObject は `.asset`
+- Texture2D は `.png` (8 ビット RGBA) と `TextureImporter`
+- AudioClip は元のコンテナのまま `.ogg`、`.wav`、`.mp3`、`.aac` と `AudioImporter`。`.fsb` も書き出しますが、Unity は取り込めません
+- RenderTexture は `.renderTexture` と `NativeFormatImporter`
+- Cubemap は面ごとの 6 枚の PNG と `<name>.json`。Unity は画像から Cubemap を取り込めないため、ピクセルと面の順序だけを残します
+- `Assets/<バンドル名>` と `Assets/<バンドル名>/<クラス>` のフォルダ
+
+パス名は `Assets/<バンドル名>/<クラス>/<名前 or path id>.<拡張子>` です。GUID は `sha256(バンドル名, クラス, path id)` を v4 の形に整えたものです。どちらも同じ入力からは同じ値になり、実行のたびに変わりません。
+
+### Unity が読める形にする
+
+バンドルの型ツリーはランタイム用のレイアウトです。エディタ用のヘッダや `serializedVersion` が無く、ランタイム専用のフィールドを持ちます。そのままでは Unity が空のアセットとして読むことがあるため、`shape` モジュールが Unity 2022.3 の書く並びに直します。対象は Mesh、GameObject、Transform、SkinnedMeshRenderer、MeshRenderer、MeshFilter、Animator の 7 クラスです。並びは Unity 自身が保存した `refmesh.asset` と `refprefab.prefab` から採っています。
+
+### 参照とレポート
+
+`PPtr` は、参照先のアセットの `{fileID, guid, type}` に書き換えます。書き換えられなかった参照は黙って捨てずにレポートへ残します。
+
+シェーダ名とスクリプトの対応表はクレートに同梱してあり、既定で使います (シェーダ 279 件、スクリプト 22 件)。`--shader-map` と `--script-map` で渡した表は、同梱の表に重ねます。
+
+`--json` の `package` はレポートを 1 つの JSON で返します。キーは `bundleName`、`pathnameScheme`、`totals`、`classes`、`assets`、`references`、`rejected`、`unresolved` です。`unresolved` は未対応のシェーダ (`missingShader`)、解決できなかったスクリプト (`unresolvedScript`)、捨てた参照の種類 (`droppedReference`) を持ちます。
 
 ## 出力契約
 
-**標準出力に載せるのはデータだけです。** 載るのは、ちょうど 1 つの JSON ドキュメント（`--json`）か、生成したファイルのバイト列（`--json` なしの `--out -`）のどちらか一方だけです。それ以外は何も出しません（末尾の改行は最大 1 つ）。**人間が読むものはすべて標準エラー出力に出します。** これはどちらのモードでも同じです。対象は、人間向けの結果テキスト、表、何を書き出したかの報告、進捗、警告、ログ行、`--help`/`--version`、そして人間向けのエラーです。そのため `--json` なしでは、報告だけのコマンドは標準出力を空のままにします。ファイルを書き出すコマンドも、`--out -` でない限り標準出力は空です。
+**標準出力にはデータだけを書きます。** `--json` なら JSON ドキュメント 1 つ、`package --out -` なら生成したファイルのバイト列です。それ以外は書きません。人間が読むものはすべて標準エラー出力に出します。結果の要約、書き出したファイルの報告、進捗、警告、ログ、`--help`、`--version`、エラーメッセージがそれです。
 
-AI から呼ぶときは、標準出力がデータだけです（`--json` なら JSON、`--out -` ならファイルのバイト列）。人間が読むものは、標準エラー出力から読みます。失敗すると、標準出力は `{"error":"please read stderr"}` になり、標準エラー出力にエラーオブジェクトが入ります。
+報告だけのコマンドは、`--json` なしでは標準出力が空になります。`--help` と `--version` は標準エラー出力に出て、終了コードは 0 です。
 
-`--json` はグローバルです。`vrchat --json <sub> …` と `vrchat <sub> … --json` は同じコマンドになります。ドキュメントはバッファされ、失敗しうる処理をすべて終えた後に一度だけ書き出されます。そのため失敗しても、中途半端なドキュメントは残りません。キーは lowerCamelCase です。ファイルを書き出すコマンドは、そのファイル名をバイト数と sha256 とともに報告します。
+### 失敗
 
-```sh
-vrchat avatar  B.vrca --json            # {"avatarCount":1,"avatars":[{"name":…,"humanBones":[…],"skeleton":[…]}]}
-vrchat package B.vrca --out F.unitypackage --json
-                                        # {"bundleName":…,"totals":{…},"classes":[…],"assets":[…],"archive":{…},"references":{…}}
-vrchat package-read F.unitypackage --json
-                                        # {"package":…,"entries":[{"guid":…,"pathname":…,"bytes":…}],"problems":[],"skipped":…}
-vrchat package-unpack F.unitypackage --out DIR --json
-                                        # {"package":…,"out":…,"entryCount":2440,"entries":[{"guid":…,"pathname":…,"bytes":…,"sha256":…}]}
+`--json` を付けて失敗すると、標準出力に 1 行 `{"error":"please read stderr"}` を書き、標準エラー出力に次の形のオブジェクトを書きます。
+
+```json
+{"error":{"message":"reading /nope/b.vrca: No such file or directory","kind":"input","command":"avatar","hint":"check the input path"}}
 ```
 
-`--out -` と `--json` は同時に標準出力を占有できません。この組み合わせは使用方法のエラーです。
+`message` は `--json` なしのときに `error: ` の後に出るのと同じ文です。`hint` は提案があるときだけ入ります。`--json` なしでは `error: <message>` が標準エラー出力に出ます。
 
 ### 診断
 
-`VRCHAT_LOG` は標準エラー出力のログレベルを設定します: `off`、`error`、`warn`（既定）、`info`、`debug`（`trace` は `debug` として扱います）。ログ行は `[level] …` の形で標準エラー出力に出て、標準出力には決して出ません。
+`VRCHAT_LOG` でログレベルを決めます。値は `off`、`error`、`warn` (既定)、`info`、`debug` で、`trace` は `debug` と同じ扱いです。ログは `[level] ...` の形で標準エラー出力に出ます。
 
 ### 終了コード
 
 | コード | 意味 |
 |---|---|
 | 0 | 成功 |
-| 1 | 報告することがない（予約済み。現時点でこの値を返すコマンドはない） |
-| 2 | 使用方法: コマンドラインが不正（`kind: "usage"`） |
-| 3 | 入力: 入力を読めない、パースできない、理解できない（`kind: "input"`） |
-| 4 | io: ファイルやストリームを書き出せない、またはストリームの読み取りに失敗した（`kind: "write"`、`"io"`） |
-| 5 | 内部: ツール側のバグ（`kind: "internal"`） |
+| 1 | 報告することが無い (予約。この値を返すコマンドは今はありません) |
+| 2 | 使用方法の誤り (`kind: "usage"`) |
+| 3 | 入力の誤り: 読めない、解析できない (`kind: "input"`) |
+| 4 | 出力の誤り: ファイルやストリームに書けない (`kind: "write"` / `"io"`) |
+| 5 | 内部の誤り: ツールのバグ (`kind: "internal"`) |
 
-### 失敗
+## ライブラリ
 
-`--json` を付けた場合、失敗すると標準出力に 1 行だけ `{"error":"please read stderr"}` を出します。標準エラー出力には JSON オブジェクトを 1 つ出します:
+### unity-rig
 
-```json
-{"error":{"message":"reading /nope/b.vrca: No such file or directory","kind":"input","command":"avatar","hint":"check the input path"}}
-```
+`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` は `HumanoidBinding { human_name, bone_name, node }` を返します。同じ名前のノードが複数あるときは、`m_HumanDescription.m_Skeleton` の親名が一致するノードを選びます。`resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` は `SkeletonBinding { hash, path, node }` を返し、`m_TOS` のパスをアニメーションパスで引きます。
 
-`message` は、人間向けの形式が `error: ` の後に出すのと同じテキストです。`hint` は提案があるときだけ現れます。`--json` なしでは、失敗は標準エラー出力の `error: <message>` になり、標準出力は空のままです。
+### unity-export
+
+`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` が 1 回の書き出しの入口です。`Options` はシェーダとスクリプトの対応表 (`RefMap`) を持ちます。`Exported` は `package` (`Package::write` にそのまま渡せる) と `report` を持ちます。
+
+### vrchat-api
+
+`Client` は 1 セッション (Cookie と SDK ヘッダ)、1 つの再試行ポリシー、1 つのリクエスト間隔を持ちます。`client.get/post/put/patch/delete(path)` で組み立て、`.query()`、`.header()`、`.json()`、`.form()`、`.body()`、`.timeout()` を付けて `.send()` で送ります。応答は `status`、`headers`、`body` を持ち、`.text()` と `.json::<T>()` が使えます。
+
+- 429 は `Retry-After` (既定で 5 秒の余裕を足す) か `rate_limit_wait` だけ待ち、`rate_limit_tries` 回まで待ち直します
+- 5xx と通信エラーは指数バックオフ (500 ms から 2 倍ずつ、上限 30 秒、ゆらぎあり) で `max_attempts` 回まで試します
+- 401 は `on_unauthorized` のフックを 1 リクエストにつき 1 回呼び、そのあと元のリクエストを送り直します
+- 待ちはすべて `Clock` を通すので、テストは実時間を待たずに待ち時間を測れます
+
+既定値は、`base_url` が `https://api.vrchat.cloud/api/1`、`User-Agent` が `vrchat-api/<バージョン>`、接続のタイムアウトが 30 秒、読みのタイムアウトが 60 秒、リクエスト間隔は無効 (0) です。Cookie と SDK ヘッダはベース URL と同じ origin にだけ送り、リダイレクトは追いません。
+
+制限は次のとおりです。実 API はまだ叩いていません (テストは `127.0.0.1` の偽サーバ相手です)。S3 へのアップロード手順、ページング、JSON の型は持っていません。
 
 ## ビルドとテスト
 
-```
-cargo build --offline --release      # このディレクトリの隣に ../unity-rs がチェックアウトされている必要がある
-cargo test  --offline --release      # バンドルに依存するテストは /tmp/sm4task がないと自身をスキップする
-cargo clippy --offline --all-targets -- -D warnings
+```sh
+cargo build --release
+cargo test  --release
+cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-## 分割する理由
+テストは 61 個あります。サンプルのバンドルを使うテストは、`/tmp/sm4task/sample_a.bundle` と `/tmp/sm4task/sample_b.bundle` が無い環境では自分を飛ばします。
 
-コアのワークスペースは、汎用の Rust Unity ライブラリのままです（bundle とテキストアセット、型付きモデル、シーングラフ、フォーマット変換）。VRChat 固有の知識はこちら側に置きます。humanoid のスロット、アバターの bundle、このパイプラインが生成する `.unitypackage` の prefab/マテリアル/テクスチャの結線がそれです。こうするとコアに VRChat の前提が増えません。こちら側も、フォーマット層に触れずに変更できます。
+リリースビルドは `lto = true`、`codegen-units = 1` です。
+
+## CI
+
+- `ci.yml`: push と pull request のたびに Windows、macOS、Linux でテストし、4 プラットフォーム (Linux x86_64、Linux aarch64、Windows x86_64、macOS arm64) をビルドします
+- `release.yml`: タグ `v*` か手動実行でそのタグのリリースを作り、`main` への push では `latest` を更新します。成果物は macOS arm64、Windows x86_64、Linux x86_64 の 3 つで、macOS のものは自己署名し、それぞれに `.sha256` を添えます
+- `security.yml`: 週次のセキュリティ保守
+
+`ci.yml` と `release.yml` はどちらも、このリポジトリと `NaeCqde/unity-rs` を隣どうしにチェックアウトしてから cargo を実行します。
