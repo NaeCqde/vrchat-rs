@@ -9,7 +9,7 @@ name: release
 # fixed, so macOS keeps the permissions it gave a program across updates: the identifier is `quest.nae.<program>`. Windows and
 # Linux are not signed.
 #
-# The crates of `unity-rs` are git dependencies (`git = "https://github.com/NaeCqde/unity-rs", branch = "main"`): cargo
+# The crates of `unity-asset` are git dependencies (`git = "https://github.com/NaeCqde/unity-asset", branch = "main"`): cargo
 # fetches the revision recorded in `Cargo.lock` itself, so this repository is built on its own.
 on:
     push:
@@ -69,20 +69,20 @@ jobs:
             # This repository and the one it depends on, as they sit next to each other on the owner's machine.
             - uses: actions/checkout@v4
               with:
-                  path: vrchat-rs
+                  path: vrchat-toolkit
             - uses: dtolnay/rust-toolchain@stable
             - uses: Swatinem/rust-cache@v2
               with:
-                  workspaces: vrchat-rs
+                  workspaces: vrchat-toolkit
                   key: ${{ matrix.platform.os-name }}
             - name: Build
-              working-directory: vrchat-rs
+              working-directory: vrchat-toolkit
               run: cargo build --locked --release
 
             # Run the executable that was built: its help exits 0 when the binary is whole.
             - name: Smoke test
               shell: bash
-              run: ./vrchat-rs/target/release/${{ matrix.platform.executable }} --help > /dev/null
+              run: ./vrchat-toolkit/target/release/${{ matrix.platform.executable }} --help > /dev/null
 
             # One file per platform, as it is (no archive): <program>-<platform>[.exe], and its SHA-256 next to it.
             - name: Package
@@ -90,7 +90,7 @@ jobs:
               run: |
                   mkdir out
                   asset="vrchat-${{ matrix.platform.os-name }}"
-                  exe="vrchat-rs/target/release/${{ matrix.platform.executable }}"
+                  exe="vrchat-toolkit/target/release/${{ matrix.platform.executable }}"
                   case "$exe" in *.exe) asset="$asset.exe" ;; esac
                   cp "$exe" "out/$asset"
                   (cd out && { sha256sum "$asset" 2>/dev/null || shasum -a 256 "$asset"; } > "$asset.sha256")
@@ -218,8 +218,8 @@ jobs:
                   tag_name: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || 'latest' }}
                   target_commitish: ${{ github.sha }}
                   prerelease: false
-                  # the rolling `latest` is shown as the latest release; a version tag keeps GitHub's own rule (by date)
-                  make_latest: ${{ (inputs.tag || startsWith(github.ref, 'refs/tags/v')) && 'legacy' || 'true' }}
+                  # a version tag is the latest release; the rolling `latest` (built from every push) never is
+                  make_latest: ${{ (inputs.tag || startsWith(github.ref, 'refs/tags/v')) && 'true' || 'false' }}
                   files: dist/*
                   generate_release_notes: ${{ inputs.tag != '' || startsWith(github.ref, 'refs/tags/v') }}
                   fail_on_unmatched_files: true
