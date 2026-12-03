@@ -1,0 +1,150 @@
+{
+  "VRC.Core.PipelineManager": {
+    "guid": "4ecd63eff847044b68db9453ce219299",
+    "fileID": -1427037861
+  },
+  "VRC.SDK3.Avatars.Components.VRCAnimatorLayerControl": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": -1936262289
+  },
+  "VRC.SDK3.Avatars.Components.VRCAnimatorLocomotionControl": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": -453519674
+  },
+  "VRC.SDK3.Avatars.Components.VRCAnimatorPlayAudio": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": 1859411423
+  },
+  "VRC.SDK3.Avatars.Components.VRCAnimatorTemporaryPoseSpace": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": 141706016
+  },
+  "VRC.SDK3.Avatars.Components.VRCAnimatorTrackingControl": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": -646210727
+  },
+  "VRC.SDK3.Avatars.Components.VRCAvatarDescriptor": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": 542108242
+  },
+  "VRC.SDK3.Avatars.Components.VRCAvatarParameterDriver": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": -706344726
+  },
+  "VRC.SDK3.Avatars.Components.VRCHeadChop": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": -1888410255
+  },
+  "VRC.SDK3.Avatars.Components.VRCPlayableLayerControl": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": 1852460640
+  },
+  "VRC.SDK3.Avatars.Components.VRCSpatialAudioSource": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": 1610797297
+  },
+  "VRC.SDK3.Avatars.Components.VRCStation": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": 120943834
+  },
+  "VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": -1506855854
+  },
+  "VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu": {
+    "guid": "67cc4cb7839cd3741b63733d5adf0442",
+    "fileID": -340790334
+  },
+  "VRC.SDK3.Dynamics.Constraint.Components.VRCParentConstraint": {
+    "guid": "58e2f01a24261a14cb82e6d3399e8b16",
+    "fileID": 575728033
+  },
+  "VRC.SDK3.Dynamics.Constraint.Components.VRCPositionConstraint": {
+    "guid": "58e2f01a24261a14cb82e6d3399e8b16",
+    "fileID": 1116338486
+  },
+  "VRC.SDK3.Dynamics.Constraint.Components.VRCRotationConstraint": {
+    "guid": "58e2f01a24261a14cb82e6d3399e8b16",
+    "fileID": 1788371120
+  },
+  "VRC.SDK3.Dynamics.Constraint.Components.VRCScaleConstraint": {
+    "guid": "58e2f01a24261a14cb82e6d3399e8b16",
+    "fileID": 41250163
+  },
+  "VRC.SDK3.Dynamics.Contact.Components.VRCContactReceiver": {
+    "guid": "80f1b8067b0760e4bb45023bc2e9de66",
+    "fileID": -1450912254
+  },
+  "VRC.SDK3.Dynamics.Contact.Components.VRCContactSender": {
+    "guid": "80f1b8067b0760e4bb45023bc2e9de66",
+    "fileID": -802764141
+  },
+  "VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone": {
+    "guid": "2a2c05204084d904aa4945ccff20d8e5",
+    "fileID": 1661641543
+  },
+  "VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBoneCollider": {
+    "guid": "2a2c05204084d904aa4945ccff20d8e5",
+    "fileID": -1631200402
+  },
+  "VRCAViewer.Editor.Exporter.AvatarExporter": {
+    "guid": "cec490d3123b5194fbaecb2e5b9f8547",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Editor.Exporter.DescriptorExtractor": {
+    "guid": "ecd6b44ee0e47a84080f6fe7e66f05d0",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Editor.Exporter.ExportPipeline": {
+    "guid": "a81e7b003ad34971adf926d180cebb5c",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Editor.Exporter.PhysBoneBaker": {
+    "guid": "99d78e7c812919b4096de6fc2778aa39",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Editor.Exporter.ProxyAnimationGenerator": {
+    "guid": "9ab2873515f03f141b368c47048d4fd9",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Editor.Exporter.ThryShaderLocker": {
+    "guid": "3fa0b060c97afa84f8ebfd344be05cd8",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Editor.Exporter.VRCComponentStripper": {
+    "guid": "b71ef59c7052ca3419de91fcd471fc77",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Editor.Exporter.VRCConstraintConverter": {
+    "guid": "8195b69c80ffb3c43b6504b47f3f03d8",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Runtime.Crypto.AvabCrypto": {
+    "guid": "037fd8799b8cc4d4f99d9f5f0d065a69",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Runtime.Crypto.AvabFormat": {
+    "guid": "c89bd148d34ca9e4ea7aee21e004811f",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Runtime.Crypto.AvabKeys": {
+    "guid": "cef7aa4f4abfe1d41acccaff9e919613",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Runtime.ManifestData.AvatarManifest": {
+    "guid": "5a5d1a38ce8e54a4897a04c465315c77",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Runtime.ManifestData.ControllerReferenceHolder": {
+    "guid": "0a9fff74d8460d340b78b5225a41f7ec",
+    "fileID": 11500000
+  },
+  "VRCAViewer.Runtime.SpringBone.Data.SpringBoneData": {
+    "guid": "40b0f20981ca67141925ebaa9a22110d",
+    "fileID": 11500000
+  },
+  "wataameya.marshmallow_PB.editor.VRCAssetUtility": {
+    "guid": "1723ff1db33df9f47b8c57325226f471",
+    "fileID": 11500000
+  }
+}
