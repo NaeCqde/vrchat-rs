@@ -1533,8 +1533,17 @@ dependencies = [
  "unity-io",
  "unity-model",
  "unity-package",
- "unity-restore",
  "unity-rig",
+ "vrchat-restore",
+]
+
+[[package]]
+name = "vrchat-restore"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "unity-io",
+ "unity-restore",
 ]
 
 [[package]]

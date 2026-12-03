@@ -18,5 +18,5 @@ tokio = { workspace = true, features = ["fs", "io-std", "io-util", "rt-multi-thr
 unity-io = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
 unity-model = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
 unity-package = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
-unity-restore = { git = "https://github.com/NaeCqde/unity-rs", branch = "main", features = ["export"] }
 unity-rig = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
+vrchat-restore = { path = "../vrchat-restore" }
