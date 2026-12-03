@@ -10,19 +10,13 @@ publish.workspace = true
 name = "vrchat"
 path = "src/main.rs"
 
-[features]
-default = ["extract"]
-## The `.unitypackage` export (`package`, `recover`), through the `unity-extract` crate.
-## Off leaves the binary without the exporter and without its dependencies.
-extract = ["dep:unity-extract"]
-
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["fs", "io-std", "io-util", "rt-multi-thread"] }
-unity-io = { path = "../../../unity-rs/crates/unity-io" }
-unity-model = { path = "../../../unity-rs/crates/unity-model" }
-unity-package = { path = "../../../unity-rs/crates/unity-package" }
-unity-rig = { path = "../../../unity-rs/crates/unity-rig" }
-unity-extract = { path = "../../../unity-rs/crates/unity-extract", optional = true }
+unity-io = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
+unity-model = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
+unity-package = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
+unity-restore = { git = "https://github.com/NaeCqde/unity-rs", branch = "main", features = ["export"] }
+unity-rig = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }

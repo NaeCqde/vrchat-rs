@@ -50,7 +50,6 @@ impl Payload {
 
     /// A command whose payload is the produced file: the bytes are stdout's result, and the
     /// report goes to stderr.
-    #[cfg(feature = "extract")]
     pub fn binary(json: Value, bytes: Vec<u8>, report: Lines) -> Payload {
         Payload {
             json,
@@ -134,7 +133,6 @@ async fn write_stdout(bytes: &[u8]) -> Result<()> {
 }
 
 /// Format a byte count compactly (`1.5 MiB`).
-#[cfg(feature = "extract")]
 pub fn human_size(n: u64) -> String {
     const UNITS: [&str; 4] = ["B", "KiB", "MiB", "GiB"];
     let mut v = n as f64;

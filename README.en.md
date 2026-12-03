@@ -8,19 +8,18 @@ A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` fil
 
 | Crate | Kind | What it holds |
 |---|---|---|
-| `crates/vrchat-cli` | binary `vrchat` | `avatar`, `package`, `recover`, `package-read`, `package-unpack` |
+| `crates/vrchat-cli` | binary `vrchat` | `avatar`, `package`, `restore`, `package-read`, `package-unpack` |
 | `crates/unity-rig` | library | resolves humanoid bone names and `m_TOS` to scene graph nodes |
-| `crates/unity-export` | library | exports a bundle as a `.unitypackage` |
 | `crates/vrchat-api` | library | the foundation of a HTTP client for the VRChat REST API |
 
 `vrchat-api` has no command yet; these five are the whole subcommand surface.
 
 ## Dependencies
 
-The `unity-rs` crates are path dependencies:
+The `unity-rs` crates are git dependencies (`git = "https://github.com/NaeCqde/unity-rs"`, `branch = "main"`; the revision used is pinned in `Cargo.lock`):
 
 - `unity-io`, `unity-model`, `unity-package`, `unity-textures`, `unity-yaml`, `unity-yaml-bridge`
-- `unity-rig`, and `unity-extract` (the latter only with the `extract` feature)
+- `unity-rig`, and `unity-restore` (with `features = ["export"]`)
 
 External crates:
 
@@ -35,7 +34,7 @@ External crates:
 |---|---|
 | `vrchat avatar <bundle>` | resolves each avatar's humanoid bones and `m_TOS` |
 | `vrchat package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | writes the `.unitypackage`; without `--out` it goes to stdout |
-| `vrchat recover <bundle>` | runs `package` with the defaults and writes something Unity can open (`<name>.unitypackage` and `<name>/`), then lists the names it could not resolve |
+| `vrchat restore <bundle>` | runs `package` with the defaults and writes something Unity can open (`<name>.unitypackage` and `<name>/`), then lists the names it could not resolve |
 | `vrchat package-read <file>` | lists the entries and the structural problems of a package |
 | `vrchat package-unpack <file> --out DIR` | extracts to `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
 
@@ -58,15 +57,15 @@ A pathname is `Assets/<bundle name>/<Class>/<name or path id>.<ext>`. A GUID is 
 
 A bundle's type tree is the runtime layout: it lacks the editor header and `serializedVersion`, and carries runtime-only fields. Unity may load such a document as an empty asset, so the `shape` module rewrites it in the key order Unity 2022.3 writes. The classes are Mesh, GameObject, Transform, SkinnedMeshRenderer, MeshRenderer, MeshFilter and Animator. The order is taken from `refmesh.asset` and `refprefab.prefab`, both saved by Unity itself.
 
-### Restoring in one step (`recover`)
+### Restoring in one step (`restore`)
 
-`vrchat recover B.vrca` is `package` with the defaults a person who just wants the avatar in Unity needs.
+`vrchat restore B.vrca` is `package` with the defaults a person who just wants the avatar in Unity needs.
 
 - It writes `<bundle name>.unitypackage` and `<bundle name>/Assets/...` (a project tree) in the working directory; `--out` and `--assets-dir` move them.
 - The bundled shader and script tables are used as they are, so no map has to be passed; `--shader-map` and `--script-map` still layer over them.
 - The last lines on stderr list the **shader and script names the tables could not resolve**, with their reference counts: those are what Unity will show as missing. Zero of them is reported in one line.
 - `--out -` is a usage error: this command writes a project tree too, so the package never goes to stdout (`package --out -` does that).
-- With `--json` the `package` report gains a `recover` key (`projectDir`, `unresolvedShaders`, `unresolvedScripts`).
+- With `--json` the `package` report gains a `restore` key (`projectDir`, `unresolvedShaders`, `unresolvedScripts`).
 
 ### References and the report
 
@@ -113,9 +112,9 @@ A failure with `--json` writes one line `{"error":"please read stderr"}` on stdo
 
 It lives in `crates/unity-rig` of `unity-rs`. `resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` returns `HumanoidBinding { human_name, bone_name, node }`. When several nodes share a bone name, the one whose parent matches the name in `m_HumanDescription.m_Skeleton` wins. `resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` returns `SkeletonBinding { hash, path, node }` by looking each `m_TOS` path up as an animation path.
 
-### unity-extract (`unity-rs`, was `unity-export`)
+### unity-restore (`unity-rs`, was `unity-export`)
 
-It lives in `crates/unity-extract` of `unity-rs`. `export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` is the entry point of one export. `Options` holds the shader and script tables (`RefMap`). `Exported` holds `package` (ready for `Package::write`) and `report`.
+It lives in `crates/unity-restore` of `unity-rs`. Its API sits behind the `export` feature (`json`, `trivial` and `tables` too) and is off by default. `export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` is the entry point of one export. `Options` holds the shader and script tables (`RefMap`). `Exported` holds `package` (ready for `Package::write`) and `report`.
 
 ### vrchat-api
 

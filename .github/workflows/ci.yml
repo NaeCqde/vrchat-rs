@@ -4,8 +4,8 @@ name: ci
 # (the arm64 ones too). Nothing is published here: `release.yml` builds the release platforms, signs the
 # macOS file and makes the release of a version tag or of the rolling `latest` on main.
 #
-# The crates of `unity-rs` are path dependencies of this repository (`../../../unity-rs/crates/...`), so the
-# repository is not built alone: this workflow checks both out side by side, and runs cargo in `vrchat-rs/`.
+# The crates of `unity-rs` are git dependencies (`git = "https://github.com/NaeCqde/unity-rs", branch = "main"`): cargo
+# fetches the revision recorded in `Cargo.lock` itself, so this repository is built on its own.
 on:
     push:
         paths-ignore:
@@ -55,11 +55,6 @@ jobs:
             - uses: actions/checkout@v4
               with:
                   path: vrchat-rs
-            - uses: actions/checkout@v4
-              with:
-                  repository: NaeCqde/unity-rs
-                  path: unity-rs
-                  persist-credentials: false
             - uses: dtolnay/rust-toolchain@stable
             - uses: Swatinem/rust-cache@v2
               with:
@@ -67,11 +62,6 @@ jobs:
             - name: Test
               working-directory: vrchat-rs
               run: cargo test --locked
-            # The `extract` feature is on by default; the binary has to stay usable (and
-            # warning-free) without it, because that is what "off" means for a Cargo feature.
-            - name: Test without the exporter
-              working-directory: vrchat-rs
-              run: cargo test --locked --no-default-features -p vrchat-cli
             - name: Build
               working-directory: vrchat-rs
               run: cargo build --locked --release
@@ -105,11 +95,6 @@ jobs:
             - uses: actions/checkout@v4
               with:
                   path: vrchat-rs
-            - uses: actions/checkout@v4
-              with:
-                  repository: NaeCqde/unity-rs
-                  path: unity-rs
-                  persist-credentials: false
             - uses: dtolnay/rust-toolchain@stable
             - uses: Swatinem/rust-cache@v2
               with:
