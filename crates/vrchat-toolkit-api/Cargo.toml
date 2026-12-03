@@ -1,5 +1,5 @@
 [package]
-name = "vrchat-api"
+name = "vrchat-toolkit-api"
 description = "VRChat's defaults on top of `reqwest-toolkit`: the API base URL and the `User-Agent`"
 version.workspace = true
 edition.workspace = true
