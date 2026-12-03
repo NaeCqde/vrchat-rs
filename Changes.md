@@ -2,6 +2,12 @@
 
 このファイルは毎回ゼロから書き直す前提です。要点は先頭 20 行以内に置きます。
 
+## v0.1.1
+
+- `unity-rig` と、バンドルの書き出し(`unity-export` を改名)を `unity-rs` に移した。名前は `unity-restore` で、API は feature `export` の後ろ(既定は無効)。このリポジトリの CLI と `unity-cli` は有効にして読む
+- `unity-rs` へは git で依存する(`branch = "main"`、リビジョンは `Cargo.lock` に固定)。CI の横並び checkout は不要になった
+- `vrchat recover` を `vrchat restore` に改名(`--json` の `recover` キーも `restore`)
+
 ## v0.1.0
 
 - ワークスペースは 4 クレート: `vrchat-cli` (`vrchat` バイナリ)、`unity-rig`、`unity-export`、`vrchat-api`

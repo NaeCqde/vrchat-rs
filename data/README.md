@@ -1,17 +1,22 @@
-# `--script-map` 用データ
+# VRChat の対応表
 
-`script-map.json` は `unity_export::RefMap` が読む表。形式は `maps.rs` の実装に合わせて
-`{"<名前>": {"guid": "<32 桁>", "fileID": <int>}}`（キー名は実装どおり `fileID`、
-省略時はシェーダーが 4800000、スクリプトが 11500000）。
+`vrchat-restore` が `include_str!` で読み、`unity-restore` の表に**重ねる**データです
+(同じ名前はこちらの値が勝ち、書いていない名前は `unity-rs` の `data/` のまま)。
 
-`Linker::script` は次を順に引く（`crates/unity-export/src/link.rs`）:
+- `script-map.json` — VRChat SDK のスクリプト型と、BOOTH アセット同梱の `.cs` 型 → `{guid, fileID}`(37 件)
+- `shader-map.json` — `VRChat/Mobile/*` などのシェーダ名 → `{guid, fileID}`(17 件)
 
-```
-<assembly>:<namespace>.<class>   <assembly 名 - ".dll">:<namespace>.<class>
-<namespace>.<class>              <class>
-```
+形式は `unity-restore` の `RefMap::from_json`(`crates/unity-restore/src/maps.rs`)に合わせて
+`{"<名前>": {"guid": "<32 桁>", "fileID": <int>}}`。省略時の `fileID` はシェーダが 4800000、
+スクリプトが 11500000 ですが、この 2 つのファイルは**値を明示**しています(SDK のクラスは
+`MonoScript` ではなく DLL 内のクラス id なので 11500000 ではありません)。
 
-この表は 3 番目（完全名）で当たるように作ってある。
+`vrchat package` / `vrchat restore` は `vrchat-restore::shaders()` と `scripts()` で
+この 2 つを重ねた表を既定で使います。`--shader-map` / `--script-map` を渡すと、その上にさらに重ねます。
+
+---
+
+## スクリプト表(`script-map.json`)
 
 ## 値の出どころ
 
@@ -36,7 +41,7 @@ SDK を入れた Unity でコンポーネントを付けて測った（「Unity 
   **アセンブリの GUID は 3.8.2 と 3.10.6 で 12 本すべて一致**し、`fileID` も一致した
   （バージョン間で安定していることの実測）。
 
-## 表の中身（22 件、すべて実測）
+## 表の中身（DLL の 22 件はすべて実測、`.cs` の 15 件は 2026-12-05 に追加）
 
 | クラス | アセンブリ | アセンブリ GUID | fileID | 実測元の例 |
 |---|---|---|---|---|
@@ -81,7 +86,6 @@ VRCSDK3A                      67cc4cb7839cd3741b63733d5adf0442
 ```
 
 ## Unity で測った 13 クラス（2026-12-03）
-
 DLL 内のスクリプトの `fileID` は `pathname` からは読めず、Unity がクラス名から決める値。
 SDK・コミュニティ 83 パッケージの `.unity` / `.prefab` / `.asset` に `m_Script` として
 現れなかったクラス（実行時にアニメーション側から生成されるもの）は、**SDK を入れた
@@ -118,7 +122,24 @@ Unity でそのコンポーネントを実際に付け、Unity が書いた YAML
     （表の値は従来どおり実アセットの `m_Script` から）。
 - **測れなかった型: 0 件**（13 件すべて測定済み）。
 
-## 入っていないもの（＝実測できなかった）
+## パッケージ同梱のスクリプト 15 件（2026-12-05）
+
+BOOTH で買ったアセットの `.unitypackage` に入っていた**コンパイル前の `.cs`** から採った 15 件。
+DLL ではなく個別の `.cs` なので、`fileID` は Unity が `.cs` に振る固定値 **11500000**で、
+GUID はパッケージの `<guid>/asset.meta` の `guid:` をそのまま使った（導出なし）。
+
+- 名前は「`namespace` 宣言 + `class` 宣言」から組み立てた。`namespace` の無い型はクラス名のみ。
+- 表の 1〜22 行目（DLL の実測値）とは**キーが重ならない**ことを確認済み。重なった場合に
+  DLL の行を `.cs` の行で上書きしないよう、追加は `setdefault`（既存優先）で行った。
+- この 15 件は**検証バンドルの未解決スクリプトを狙って入れたものではない**。
+  `SioPCFT-baseline.vrca` の未解決スクリプトは、この追加の前から 0 件。
+  買ったアセットを `vrchat restore` するときの取りこぼしを減らすための先回り。
+
+出典: 手元の `/Volumes/D/assets/booth`（60 個の `.unitypackage`、4.1GB）。
+`tar -xzf` で展開し、`<guid>/pathname` が `.cs` で終わるものについて
+`<guid>/asset`（＝ソース本体）と `<guid>/asset.meta`（＝`guid:`）を読んだだけ。
+
+## 入れていないもの（＝実測できなかった）
 
 `SioPCFT-baseline.vrca` の未解決 22 クラスは 22 件すべてこの表に入っている。
 一般には、SDK にインスタンスが無く Unity で付けることもできない型（`ScriptableObject` を
@@ -165,74 +186,27 @@ grep -rh 'm_Script: {fileID' base avatars | sort | uniq -c   # 出てくる (gui
 
 ---
 
-# `shader-map.json`
 
-`vrchat package --shader-map crates/unity-export/data/shader-map.json` に渡す、シェーダ名 → `{guid, fileID}` の対応表。
+---
 
-`shader-map.json` は**トップレベルが「シェーダ名 → オブジェクト」だけ**の JSON。`RefMap::from_json`
-（`crates/unity-export/src/maps.rs`）はトップレベルの全キーを名前として読むので、コメント用の
-`_meta` 等を足すと読めなくなる。出典はこのファイルに書く。
+# `shader-map.json`(VRChat の行)
 
-形式（読み取り側の綴りに合わせる）:
+`VRChat/Mobile/*` 14 件、`VRChat/Sprites/*` 2 件、`VRChat/Panosphere` の 1 件は、
+SDK 3.10.6 の zip の `.shader.meta` の `guid:` と、`.shader` の先頭の `Shader "<name>"` 宣言を
+突き合わせて採りました。
 
-```json
-{
-  "lilToon": {"guid": "df12117ecd77c31469c224178886498e", "fileID": 4800000}
-}
-```
+- 取得元: https://github.com/vrchat/packages/releases/download/3.10.6/com.vrchat.avatars-3.10.6.zip
+- `fileID` はすべて 4800000(`.shader` の本体オブジェクト)
+- SDK 同梱のプラグイン 2 件(`FX/MirrorReflection`、`Video/RealtimeEmissiveGamma`)は
+  https://github.com/vrchat/packages/releases/download/3.10.6/com.vrchat.base-3.10.6.zip の
+  `.shader.meta` から採りました。この 2 件も `fileID` は 4800000 です。
 
-## 出典
+`VRChat/Mobile/Standard Lite` / `Toon Standard` / `Toon Standard (Outline)` は、以前は
+「未測定」でしたが、この突き合わせで確定しました(2026-12-03)。
 
-| 範囲 | 件数 | 出典 |
-|---|---|---|
-| Unity 組み込み | 201 | 実測: Unity 6000.0.67f1 / Windows `C:\Users\qwo\u6proj` で `ShaderUtil.GetAllShaderInfo()` の全シェーダを `Material` に割り当てて `.mat` を保存し、その YAML の `m_Shader: {fileID: N, guid: G}` をそのまま読んだ |
-| lilToon（`Assets/lilToon/Shader/*.shader`、65 件） | 65 | https://github.com/lilxyzw/lilToon （`Assets/lilToon/Shader/<file>.shader.meta` の `guid:` と `.shader` 先頭の `Shader "<name>"`） |
-| lilToon の別名 2 件（`lilToonMulti`, `lilToonFakeShadow`） | 2 | 同上。バンドルが報告した名前 `lilToonMulti` / `lilToonFakeShadow` は上記 65 件の `_lil/lilToonMulti` / `_lil/[Optional] lilToonFakeShadow` と同じファイル（`ltsmulti.shader` / `lts_fakeshadow.shader`）を指す別名 |
-| Poiyomi Toon 10.0（`_PoiyomiShaders/Shaders/10.0/Toon/*.shader`） | 11 | https://github.com/poiyomi/PoiyomiToonShader （`_PoiyomiShaders/Shaders/10.0/Toon/<file>.shader.meta` の `guid:` と `.shader` 先頭の `Shader "<name>"`） |
-| VRChat SDK 3.10.6 のモバイル系・スプライト・パノラマ（`VRChat/Mobile/*` 14 件、`VRChat/Sprites/*` 2 件、`VRChat/Panosphere`） | 17 | https://github.com/vrchat/packages/releases/download/3.10.6/com.vrchat.avatars-3.10.6.zip （`.shader.meta` の `guid:` と `.shader` 先頭の `Shader "<name>"` を突き合わせ） |
-| Poiyomi 9.3（`.poiyomi/Old Versions/9.3/*.shader`） | 7 | https://github.com/poiyomi/PoiyomiToonShader （同上。10.0 とは別 GUID なので別名で載せている） |
-| Poiyomi の同梱物（`.poiyomi/Old Versions/Extras/*` 2 件、`.poiyomi/Extras/Poiyomi Fake Shadow`、`Hidden/Poi/*` 3 件） | 6 | https://github.com/poiyomi/PoiyomiToonShader |
-| VRChat SDK 同梱のプラグイン（`FX/MirrorReflection`、`Video/RealtimeEmissiveGamma`） | 2 | https://github.com/vrchat/packages/releases/download/3.10.6/com.vrchat.base-3.10.6.zip |
+## 検証
 
-- 組み込みシェーダは `guid` が `0000000000000000f000000000000000`（195 件）と
-  `0000000000000000e000000000000000`（6 件: `GUI/Text Shader`, `Hidden/FrameDebuggerRenderTargetDisplay`,
-  `Hidden/Internal-Colored`, `Hidden/Internal-Loading`, `Hidden/InternalClear`, `Hidden/InternalErrorShader`）。
-  `fileID` はシェーダごとに数値が違う（例 `Standard` = 46, `Mobile/Particles/Additive` = 10720,
-  `Particles/Standard Unlit` = 211）ので、必ずこの表の値を使う。
-- lilToon / Poiyomi の `fileID` は 4800000（`.shader` の本体オブジェクト）。lilToon は 65 件すべてを
-  Unity 6000.0.67f1 に実際に取り込んで `Material` を作らせ、`.mat` の YAML から読んだ値が 4800000 で
-  あったこと、および `guid` が上流リポジトリの `.meta` と 1 件も違わないことを確認済み。Poiyomi は
-  取り込まずに `.meta` の `guid` と、この実測で確定した `.shader` の `fileID` を使っている。
-- lilToon の `guid` はタグ `1.5.0`〜`2.4.1` と `ltsmulti.shader` の初回コミット
-  `5d5db73483b929269a773d5da228076e1ffd312f`（2021-10-03）で同一だった。別名 2 件はこの同一性に基づく。
-- Poiyomi は 10.0 と 9.3 の両方を入れた。9.3 は名前が `.poiyomi/Old Versions/9.3/Poiyomi Toon` で
-  guid も別（`9444ce77bf4418748b1e8591b9d97f85`）なので、同名衝突は起きない。
-
-## 入れていないもの
-
-- `RedNightWorks/NadeShadow`, `SuperNekoya/OpenLitRKS`: 公開された `.meta` が無いため入れていない
-  （実バンドルの未解決シェーダは、この 2 件だけになった）。
-- `Universal Render Pipeline/Lit`: 測定に使ったプロジェクト（Built-in RP、VRChat SDK 無し）に
-  入っていないため `Shader.Find` が `null` を返した。値は載せていない（未測定）。
-- 以前「未測定」としていた `VRChat/Mobile/Standard Lite` / `Toon Standard` /
-  `Toon Standard (Outline)` は、SDK 3.10.6 の zip の `.shader.meta` と `Shader "..."` 宣言の
-  突き合わせで確定したので入れた（2026-12-03）。
-
-## 検証（参照バンドルでの未解決シェーダ）
-
-`SioPCFT-baseline.vrca`（`/Volumes/D/work/meshprotect-captures/baseline-siopcft-20261201-1711/`）を
-`--shader-map` 付きで書き出したときの `unresolved.missingShader`:
-
-| 表 | 未解決シェーダ名 | 内訳 |
-|---|---|---|
-| 279 件（VRChat モバイル系と Poiyomi 9.3 を入れる前） | 11 | Poiyomi 9.3 / VRChat モバイル / スプライト / NadeShadow / OpenLitRKS |
-| **311 件（2026-12-03 の追加後）** | **2** | `RedNightWorks/NadeShadow`, `SuperNekoya/OpenLitRKS`（公開 `.meta` が無い 2 件） |
-
-## 再現手順
-
-1. Unity 6000.0.67f1 のプロジェクトを用意し、`Assets/Editor/Probe.cs` で
-   `ShaderUtil.GetAllShaderInfo()` の各名前に `Shader.Find` → `Material` → `AssetDatabase.CreateAsset`
-   し、保存された `.mat` の `m_Shader:` 行を正規表現で読む（`-batchmode -quit -executeMethod Probe.Run`）。
-2. lilToon は `git archive`／tarball の `Assets/lilToon` を `Assets/` に置いて同じことをする。
-3. Poiyomi はシェーダ本体が数 MB あるので、`.shader.meta` の `guid:` と `.shader` 先頭の
-   `Shader "<name>"` 行だけを読む。
+`SioPCFT-baseline.vrca` を `vrchat restore` で書き出すと、未解決シェーダは
+`RedNightWorks/NadeShadow` と `SuperNekoya/OpenLitRKS` の 2 件だけになります(どちらも
+`unity-rs` の `data/shader-map.json` に入っていて、BOOTH の `.unitypackage` から採ったもの)。
+`VRChat/*` の行をここから外すと 17 件が未解決として報告されます。

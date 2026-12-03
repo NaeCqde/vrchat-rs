@@ -1,4 +1,4 @@
-//! `vrchat recover`: one command that turns a bundle into something a Unity project opens.
+//! `vrchat restore`: one command that turns a bundle into something a Unity project opens.
 //!
 //! It is `vrchat package` with the defaults a person who just wants the avatar in Unity
 //! needs: the `.unitypackage` and the project tree are named after the bundle and written
@@ -15,7 +15,7 @@ use crate::input::Source;
 use crate::output::{Lines, Payload};
 use std::path::{Path, PathBuf};
 
-/// Arguments of `vrchat recover`.
+/// Arguments of `vrchat restore`.
 pub struct Args<'a> {
     /// The bundle (`-` = stdin).
     pub bundle: &'a Source,
@@ -112,12 +112,12 @@ pub async fn run(a: &Args<'_>) -> Result<Payload> {
 
     let mut lines = Lines::new();
     lines.add(format_args!(
-        "recovered {}: open {} as a project folder, or drop the .unitypackage into Unity",
+        "restored {}: open {} as a project folder, or drop the .unitypackage into Unity",
         stem(a.bundle),
         dir.display()
     ));
     let (shaders, scripts) = unresolved(&payload.json, &mut lines);
-    payload.json["recover"] = serde_json::json!({
+    payload.json["restore"] = serde_json::json!({
         "projectDir": dir.display().to_string(),
         "unresolvedShaders": shaders,
         "unresolvedScripts": scripts,
