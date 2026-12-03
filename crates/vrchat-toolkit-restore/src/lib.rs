@@ -1,33 +1,33 @@
-//! `unity-restore`, plus VRChat's own rows in the tables it reads.
+//! `unity-asset-restore`, plus VRChat's own rows in the tables it reads.
 //!
-//! `unity-restore` knows Unity and nothing about VRChat. A `.vrca` names two things it cannot
+//! `unity-asset-restore` knows Unity and nothing about VRChat. A `.vrca` names two things it cannot
 //! place on its own: the VRChat SDK's scripts (`VRC.SDK3.Avatars.Components.VRCAvatarDescriptor`,
 //! `VRC.Core.PipelineManager`, ...) and the shaders the SDK and the avatar shader packages ship
 //! (`VRChat/Mobile/*`). Their GUIDs are VRChat's, so the rows live in `data/` at the root of this
 //! repository rather than in `unity-asset`.
 //!
-//! Everything `unity-restore` exports is re-exported here unchanged, so a caller needs one
+//! Everything `unity-asset-restore` exports is re-exported here unchanged, so a caller needs one
 //! dependency: use [`shaders`] and [`scripts`] to get the tables with VRChat's rows already
 //! merged in (a name both tables spell takes VRChat's GUID), and [`Options`] / [`export`] as
-//! `unity-restore` documents them.
+//! `unity-asset-restore` documents them.
 //!
 //! ```no_run
-//! # use unity_io::Bundle;
+//! # use unity_asset_io::Bundle;
 //! # fn run(bundle: &Bundle) -> anyhow::Result<()> {
-//! let options = vrchat_restore::Options {
-//!     shaders: vrchat_restore::shaders()?,
-//!     scripts: vrchat_restore::scripts()?,
+//! let options = vrchat_toolkit_restore::Options {
+//!     shaders: vrchat_toolkit_restore::shaders()?,
+//!     scripts: vrchat_toolkit_restore::scripts()?,
 //! };
-//! let exported = vrchat_restore::export(bundle, "avatar", &options)?;
+//! let exported = vrchat_toolkit_restore::export(bundle, "avatar", &options)?;
 //! # Ok(())
 //! # }
 //! ```
 
 use anyhow::Result;
 
-pub use unity_restore::*;
+pub use unity_asset_restore::*;
 
-/// The shader table of `unity-restore` with VRChat's rows (`VRChat/Mobile/*` and the like) merged
+/// The shader table of `unity-asset-restore` with VRChat's rows (`VRChat/Mobile/*` and the like) merged
 /// over it.
 pub fn shaders() -> Result<RefMap> {
     let mut table = RefMap::bundled_shaders()?;
@@ -41,7 +41,7 @@ pub fn shaders() -> Result<RefMap> {
     Ok(table)
 }
 
-/// The script table of `unity-restore` with the VRChat SDK's scripts merged over it.
+/// The script table of `unity-asset-restore` with the VRChat SDK's scripts merged over it.
 pub fn scripts() -> Result<RefMap> {
     let mut table = RefMap::bundled_scripts()?;
     table.extend(RefMap::from_json(
@@ -74,12 +74,12 @@ mod tests {
         let scripts = scripts().unwrap();
         assert!(
             shaders.len() > 300,
-            "unity-restore ships the Unity ones: {}",
+            "unity-asset-restore ships the Unity ones: {}",
             shaders.len()
         );
         assert!(
             scripts.len() > 30,
-            "unity-restore ships the Unity ones: {}",
+            "unity-asset-restore ships the Unity ones: {}",
             scripts.len()
         );
         assert!(shaders.get("VRChat/Mobile/Standard Lite").is_some());

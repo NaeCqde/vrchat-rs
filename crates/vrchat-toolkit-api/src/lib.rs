@@ -3,14 +3,14 @@
 //! The client itself (retries, 429 handling, the 401 hook, the request interval, the clock a
 //! test replaces) lives in [`reqwest_toolkit`] and is re-exported here unchanged, so a caller
 //! needs one dependency: [`Client`], [`RetryPolicy`], [`RequestInterval`], [`Error`] and the
-//! rest come from `vrchat_api` as they did before, with VRChat's values as the defaults.
+//! rest come from `vrchat_toolkit_api` as they did before, with VRChat's values as the defaults.
 //!
 //! ```no_run
-//! use vrchat_api::Error;
+//! use vrchat_toolkit_api::Error;
 //!
 //! #[tokio::main(flavor = "current_thread")]
 //! async fn main() -> Result<(), Error> {
-//!     let mut client = vrchat_api::builder().cookie("auth=...").build();
+//!     let mut client = vrchat_toolkit_api::builder().cookie("auth=...").build();
 //!     let me: serde_json::Value = client.get("/users/me").send().await?.json()?;
 //!     println!("{}", me["displayName"]);
 //!     Ok(())

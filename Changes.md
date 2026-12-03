@@ -4,11 +4,13 @@
 
 ## 未リリース
 
+- クレート名をリポジトリ名に合わせた(`vrchat-api` → `vrchat-toolkit-api`、`vrchat-cli` → `vrchat-toolkit-cli`、`vrchat-restore` → `vrchat-toolkit-restore`)。`unity-asset` 側のクレートも `unity-asset-*` で読む
+- `map` コマンドを足した。プロジェクトの `Assets` 以上のフォルダ、`.unitypackage`、`.zip` から `shader-map.json` と `script-map.json` を作る。走査は `unity-asset-restore` の `map` モジュールで、出発点は同梱の表(VRChat の行を含む)
 - 実行ファイル名をリポジトリ名に合わせ、`vrchat` から `vrchat-toolkit` にした。CI とリリースのアセット名も `vrchat-toolkit-<platform>` になった
 
 ## v0.1.2
 
-- HTTP クライアントを `reqwest-toolkit`(`NaeCqde/reqwest-toolkit`、git 依存)に切り出した。`vrchat-api` はその再エクスポートに、VRChat のベース URL と `User-Agent` を足した薄い層になった
+- HTTP クライアントを `reqwest-toolkit`(`NaeCqde/reqwest-toolkit`、git 依存)に切り出した。`vrchat-toolkit-api` はその再エクスポートに、VRChat のベース URL と `User-Agent` を足した薄い層になった
 - 401 の扱いを `Unauthorized::{Hook, Caller}` で初期化時に選べる。`on_unauthorized_for([...], hook)` でフックを呼ぶホストを限定する
 - 同時に 401 になったリクエストはログインを 1 回だけ実行して待つ
 - CLI と CI のパスを `vrchat-toolkit` に合わせた(ワークフローが存在しない `vrchat-toolkit/target` を見ていた)
@@ -16,13 +18,13 @@
 
 ## v0.1.1
 
-- `unity-rig` と、バンドルの書き出し(`unity-export` を改名)を `unity-asset` に移した。名前は `unity-restore` で、API は feature `export` の後ろ(既定は無効)。このリポジトリの CLI と `unity-cli` は有効にして読む
+- `unity-asset-rig` と、バンドルの書き出し(`unity-export` を改名)を `unity-asset` に移した。名前は `unity-asset-restore` で、API は feature `export` の後ろ(既定は無効)。このリポジトリの CLI と `unity-cli` は有効にして読む
 - `unity-asset` へは git で依存する(`branch = "main"`、リビジョンは `Cargo.lock` に固定)。CI の横並び checkout は不要になった
 - `vrchat recover` を `vrchat restore` に改名(`--json` の `recover` キーも `restore`)
 
 ## v0.1.0
 
-- ワークスペースは 4 クレート: `vrchat-cli` (`vrchat-toolkit` バイナリ)、`unity-rig`、`unity-export`、`vrchat-api`
+- ワークスペースは 4 クレート: `vrchat-toolkit-cli` (`vrchat-toolkit` バイナリ)、`unity-asset-rig`、`unity-export`、`vrchat-toolkit-api`
 - `vrchat-toolkit avatar` が humanoid のボーンと `m_TOS` をシーングラフのノードに解決する
 - `vrchat-toolkit package` がバンドルを `.unitypackage` に書き出す。prefab、マテリアル、アニメーション、メッシュ、テクスチャ、音声、Cubemap、フォルダを含む
 - `vrchat-toolkit package-read` がエントリ一覧と構造上の問題を出し、`vrchat-toolkit package-unpack` が `<out>/<guid>/` に展開する
@@ -30,6 +32,6 @@
 - GUID とパス名は決定的。パス名は `Assets/<バンドル名>/<クラス>/<名前 or path id>.<拡張子>`
 - バンドルのランタイムレイアウトを Unity 2022.3 の並びに直して書き出す (7 クラス)
 - シェーダ 279 件、スクリプト 22 件の対応表を同梱し、既定で使う。`--shader-map` / `--script-map` で重ねられる
-- `vrchat-api` は REST API の土台 (429 の待ち直し、指数バックオフ、401 のフック、リクエスト間隔、差し替え可能な時計)
+- `vrchat-toolkit-api` は REST API の土台 (429 の待ち直し、指数バックオフ、401 のフック、リクエスト間隔、差し替え可能な時計)
 - テスト 61 個。サンプルのバンドルが無い環境では、それを使うテストを飛ばす
 - CI は 3 OS でテストして 4 プラットフォームをビルドし、リリースは 3 プラットフォーム (macOS のみ自己署名)

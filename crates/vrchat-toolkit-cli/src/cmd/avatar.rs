@@ -5,12 +5,12 @@ use crate::input::Source;
 use crate::output::{Lines, Payload};
 use anyhow::Context;
 use serde_json::{json, Value};
-use unity_io::Bundle;
-use unity_model::classes::avatar::Avatar;
-use unity_model::classes::ids;
-use unity_model::scene::Scene;
-use unity_model::Resolver;
-use unity_rig::{resolve_humanoid, resolve_skeleton};
+use unity_asset_io::Bundle;
+use unity_asset_model::classes::avatar::Avatar;
+use unity_asset_model::classes::ids;
+use unity_asset_model::scene::Scene;
+use unity_asset_model::Resolver;
+use unity_asset_rig::{resolve_humanoid, resolve_skeleton};
 
 /// The scene node of the Animator that uses the avatar, when there is one.
 fn animator_root(resolver: &Resolver<'_>, scene: &Scene, path_id: i64) -> Option<usize> {
