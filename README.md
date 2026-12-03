@@ -2,16 +2,16 @@
 
 [English](README.en.md) | 日本語
 
-VRChat のアバターのバンドルを読み、`.unitypackage` を組み立てる Rust のワークスペースです。コマンド `vrchat` で、バンドル内のリグを調べ、バンドルを Unity プロジェクトに取り込める `.unitypackage` に書き出せます。
+VRChat のアバターのバンドルを読み、`.unitypackage` を組み立てる Rust のワークスペースです。コマンド `vrchat-toolkit` で、バンドル内のリグを調べ、バンドルを Unity プロジェクトに取り込める `.unitypackage` に書き出せます。
 
 ## クレート
 
 | クレート | 種別 | 内容 |
 |---|---|---|
-| `crates/vrchat-cli` | バイナリ `vrchat` | `avatar`、`package`、`restore`、`package-read`、`package-unpack` |
+| `crates/vrchat-cli` | バイナリ `vrchat-toolkit` | `avatar`、`package`、`restore`、`package-read`、`package-unpack` |
 | `crates/vrchat-api` | ライブラリ | `reqwest-toolkit` に VRChat の既定値 (ベース URL と `User-Agent`) を載せた薄い層 |
 
-`vrchat-api` はまだコマンドを持ちません。`vrchat` のサブコマンドは上の 5 つだけです。
+`vrchat-api` はまだコマンドを持ちません。`vrchat-toolkit` のサブコマンドは上の 5 つだけです。
 
 Unity 一般のクレートは `unity-asset` にあります。このリポジトリが使うのは次の 2 つです。
 
@@ -20,7 +20,7 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 | `unity-asset` の `crates/unity-rig` | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
 | `unity-asset` の `crates/unity-restore` | バンドルを `.unitypackage` に書き出す。API は feature `export` の後ろにあり、既定では無効 |
 
-既定で無効な feature はクレート側に置きます。`vrchat` は `unity-restore` を
+既定で無効な feature はクレート側に置きます。`vrchat-toolkit` は `unity-restore` を
 `features = ["export"]` 付きで読むので、`cargo build` でも `package` と `restore` が入ります。
 
 ## 依存
@@ -38,15 +38,15 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 
 ## コマンド
 
-`--json` と `--as <bundle|package|json>` はグローバルです。`vrchat --json avatar B` と `vrchat avatar B --json` は同じ意味になります。`--as` は、標準入力や拡張子の無い入力の形式を内容から判別できないときに使います。
+`--json` と `--as <bundle|package|json>` はグローバルです。`vrchat --json avatar B` と `vrchat-toolkit avatar B --json` は同じ意味になります。`--as` は、標準入力や拡張子の無い入力の形式を内容から判別できないときに使います。
 
 | コマンド | 内容 |
 |---|---|
-| `vrchat avatar <bundle>` | アバターごとに humanoid のボーンと `m_TOS` を解決する |
-| `vrchat package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す。`--out` を省くと標準出力に書く |
-| `vrchat restore <bundle>` | `package` を既定値で回し、Unity にそのまま開ける形（`<名前>.unitypackage` と `<名前>/`）を書く。解決できなかった名前を最後に列挙する |
-| `vrchat package-read <file>` | エントリの一覧と、パッケージの構造上の問題を出す |
-| `vrchat package-unpack <file> --out DIR` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` に展開する |
+| `vrchat-toolkit avatar <bundle>` | アバターごとに humanoid のボーンと `m_TOS` を解決する |
+| `vrchat-toolkit package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す。`--out` を省くと標準出力に書く |
+| `vrchat-toolkit restore <bundle>` | `package` を既定値で回し、Unity にそのまま開ける形（`<名前>.unitypackage` と `<名前>/`）を書く。解決できなかった名前を最後に列挙する |
+| `vrchat-toolkit package-read <file>` | エントリの一覧と、パッケージの構造上の問題を出す |
+| `vrchat-toolkit package-unpack <file> --out DIR` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` に展開する |
 
 入力はバンドル (`.vrca`、`.unity3d`、`.bundle`、`.bytes`、`.ab`)、`.unitypackage`、JSON の対応表のいずれかです。`-` を渡すと標準入力を読みます。`--json` を付けた `package` は `--out` が必須で、ファイル以外を指すと使用方法のエラーになります。
 
@@ -69,7 +69,7 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 
 ### まとめて復元する (`restore`)
 
-`vrchat restore B.vrca` は、`package` を既定値で回すだけの入口です。人が 1 回叩いて Unity に開ける形にすることを狙っています。
+`vrchat-toolkit restore B.vrca` は、`package` を既定値で回すだけの入口です。人が 1 回叩いて Unity に開ける形にすることを狙っています。
 
 - 出力はカレントディレクトリの `<バンドル名>.unitypackage` と、`<バンドル名>/Assets/...` (プロジェクトツリー)。`--out` と `--assets-dir` で変えられます。
 - 同梱のシェーダ / スクリプト表をそのまま使うので、表を手で渡す必要はありません (`--shader-map` / `--script-map` で重ねられます)。

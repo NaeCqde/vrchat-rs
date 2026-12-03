@@ -1,4 +1,4 @@
-//! `vrchat`: the VRChat side of the Unity tooling — humanoid rig inspection and
+//! `vrchat-toolkit`: the VRChat side of the Unity tooling — humanoid rig inspection and
 //! `.unitypackage` restore from an avatar bundle.
 //!
 //! The input of every subcommand is a UnityFS bundle (`.vrca .unity3d .bundle .bytes .ab`);
@@ -122,7 +122,7 @@ async fn run(cli: &Cli) -> Result<Payload> {
             if out.as_ref() == Some(&Out::Stdout) {
                 return Err(Error::usage(
                     "--out - puts the .unitypackage on stdout, which `restore` never does",
-                    "pass --out <file>, or use `vrchat package --out -`",
+                    "pass --out <file>, or use `vrchat-toolkit package --out -`",
                 ));
             }
             let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin).await?;

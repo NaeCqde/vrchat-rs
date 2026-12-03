@@ -1,13 +1,13 @@
 [package]
 name = "vrchat-cli"
-description = "`vrchat` command line tool: VRChat avatar rig inspection and .unitypackage export from a bundle"
+description = "`vrchat-toolkit` command line tool: VRChat avatar rig inspection and .unitypackage export from a bundle"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "vrchat"
+name = "vrchat-toolkit"
 path = "src/main.rs"
 
 [dependencies]

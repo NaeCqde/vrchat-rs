@@ -2,13 +2,13 @@
 
 English | [日本語](README.md)
 
-A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` files. The `vrchat` command inspects a bundle's rigs and exports the bundle as a `.unitypackage` a Unity project can import.
+A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` files. The `vrchat-toolkit` command inspects a bundle's rigs and exports the bundle as a `.unitypackage` a Unity project can import.
 
 ## Crates
 
 | Crate | Kind | What it holds |
 |---|---|---|
-| `crates/vrchat-cli` | binary `vrchat` | `avatar`, `package`, `restore`, `package-read`, `package-unpack` |
+| `crates/vrchat-cli` | binary `vrchat-toolkit` | `avatar`, `package`, `restore`, `package-read`, `package-unpack` |
 | `crates/vrchat-restore` | library | `unity-restore`'s tables with VRChat's SDK scripts and `VRChat/*` shaders merged in |
 | `crates/vrchat-api` | library | `reqwest-toolkit` with VRChat's defaults (base URL and `User-Agent`) on top |
 
@@ -29,15 +29,15 @@ External crates:
 
 ## Commands
 
-`--json` and `--as <bundle|package|json>` are global: `vrchat --json avatar B` and `vrchat avatar B --json` are the same command. `--as` names the format of a stdin or extensionless input when its content cannot be sniffed.
+`--json` and `--as <bundle|package|json>` are global: `vrchat --json avatar B` and `vrchat-toolkit avatar B --json` are the same command. `--as` names the format of a stdin or extensionless input when its content cannot be sniffed.
 
 | Command | What it does |
 |---|---|
-| `vrchat avatar <bundle>` | resolves each avatar's humanoid bones and `m_TOS` |
-| `vrchat package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | writes the `.unitypackage`; without `--out` it goes to stdout |
-| `vrchat restore <bundle>` | runs `package` with the defaults and writes something Unity can open (`<name>.unitypackage` and `<name>/`), then lists the names it could not resolve |
-| `vrchat package-read <file>` | lists the entries and the structural problems of a package |
-| `vrchat package-unpack <file> --out DIR` | extracts to `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
+| `vrchat-toolkit avatar <bundle>` | resolves each avatar's humanoid bones and `m_TOS` |
+| `vrchat-toolkit package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | writes the `.unitypackage`; without `--out` it goes to stdout |
+| `vrchat-toolkit restore <bundle>` | runs `package` with the defaults and writes something Unity can open (`<name>.unitypackage` and `<name>/`), then lists the names it could not resolve |
+| `vrchat-toolkit package-read <file>` | lists the entries and the structural problems of a package |
+| `vrchat-toolkit package-unpack <file> --out DIR` | extracts to `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
 
 An input is a bundle (`.vrca`, `.unity3d`, `.bundle`, `.bytes`, `.ab`), a `.unitypackage` or a JSON reference map. `-` reads stdin. `package` with `--json` needs `--out`, and anything but a file there is a usage error.
 
@@ -60,7 +60,7 @@ A bundle's type tree is the runtime layout: it lacks the editor header and `seri
 
 ### Restoring in one step (`restore`)
 
-`vrchat restore B.vrca` is `package` with the defaults a person who just wants the avatar in Unity needs.
+`vrchat-toolkit restore B.vrca` is `package` with the defaults a person who just wants the avatar in Unity needs.
 
 - It writes `<bundle name>.unitypackage` and `<bundle name>/Assets/...` (a project tree) in the working directory; `--out` and `--assets-dir` move them.
 - The bundled shader and script tables are used as they are, so no map has to be passed; `--shader-map` and `--script-map` still layer over them.

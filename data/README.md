@@ -11,7 +11,7 @@
 スクリプトが 11500000 ですが、この 2 つのファイルは**値を明示**しています(SDK のクラスは
 `MonoScript` ではなく DLL 内のクラス id なので 11500000 ではありません)。
 
-`vrchat package` / `vrchat restore` は `vrchat-restore::shaders()` と `scripts()` で
+`vrchat-toolkit package` / `vrchat-toolkit restore` は `vrchat-restore::shaders()` と `scripts()` で
 この 2 つを重ねた表を既定で使います。`--shader-map` / `--script-map` を渡すと、その上にさらに重ねます。
 
 ---
@@ -133,7 +133,7 @@ GUID はパッケージの `<guid>/asset.meta` の `guid:` をそのまま使っ
   DLL の行を `.cs` の行で上書きしないよう、追加は `setdefault`（既存優先）で行った。
 - この 15 件は**検証バンドルの未解決スクリプトを狙って入れたものではない**。
   `SioPCFT-baseline.vrca` の未解決スクリプトは、この追加の前から 0 件。
-  買ったアセットを `vrchat restore` するときの取りこぼしを減らすための先回り。
+  買ったアセットを `vrchat-toolkit restore` するときの取りこぼしを減らすための先回り。
 
 出典: 手元の `/Volumes/D/assets/booth`（60 個の `.unitypackage`、4.1GB）。
 `tar -xzf` で展開し、`<guid>/pathname` が `.cs` で終わるものについて
@@ -206,7 +206,7 @@ SDK 3.10.6 の zip の `.shader.meta` の `guid:` と、`.shader` の先頭の `
 
 ## 検証
 
-`SioPCFT-baseline.vrca` を `vrchat restore` で書き出すと、未解決シェーダは
+`SioPCFT-baseline.vrca` を `vrchat-toolkit restore` で書き出すと、未解決シェーダは
 `RedNightWorks/NadeShadow` と `SuperNekoya/OpenLitRKS` の 2 件だけになります(どちらも
 `unity-rs` の `data/shader-map.json` に入っていて、BOOTH の `.unitypackage` から採ったもの)。
 `VRChat/*` の行をここから外すと 17 件が未解決として報告されます。

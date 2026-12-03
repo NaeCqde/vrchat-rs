@@ -1,13 +1,13 @@
-//! The clap command surface of `vrchat`.
+//! The clap command surface of `vrchat-toolkit`.
 
 use crate::input::Format;
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 use std::str::FromStr;
 
-/// `vrchat`: VRChat avatar rig inspection and `.unitypackage` export.
+/// `vrchat-toolkit`: VRChat avatar rig inspection and `.unitypackage` export.
 ///
-/// `--json` is global: `vrchat --json avatar B` and `vrchat avatar B --json` are the same
+/// `--json` is global: `vrchat --json avatar B` and `vrchat-toolkit avatar B --json` are the same
 /// command. Without it the human-readable form goes to stderr, and stdout stays empty unless
 /// the command produces a file that goes there (`--out -`).
 #[derive(Debug, Parser)]
@@ -45,7 +45,7 @@ impl FromStr for Out {
     }
 }
 
-/// One `vrchat` subcommand.
+/// One `vrchat-toolkit` subcommand.
 #[derive(Debug, Subcommand)]
 pub enum Cmd {
     /// Avatars: humanoid bones resolved to rig nodes by bone name.

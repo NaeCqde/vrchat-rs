@@ -1,4 +1,4 @@
-//! `vrchat avatar`: humanoid bone → rig node resolution and skeleton table.
+//! `vrchat-toolkit avatar`: humanoid bone → rig node resolution and skeleton table.
 
 use crate::error::{Classify, Result};
 use crate::input::Source;
@@ -82,7 +82,7 @@ fn text(doc: &Value) -> Lines {
     lines
 }
 
-/// Run `vrchat avatar`.
+/// Run `vrchat-toolkit avatar`.
 pub fn run(src: &Source) -> Result<Payload> {
     let bundle = Bundle::from_bytes(&src.bytes)
         .with_context(|| format!("parsing bundle {}", src.label()))
