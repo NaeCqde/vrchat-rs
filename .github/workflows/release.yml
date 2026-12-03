@@ -56,13 +56,13 @@ jobs:
                 platform:
                     - os-name: macOS-aarch64
                       runs-on: macos-latest
-                      executable: vrchat
+                      executable: vrchat-toolkit
                     - os-name: Windows-x86_64
                       runs-on: windows-latest
-                      executable: vrchat.exe
+                      executable: vrchat-toolkit.exe
                     - os-name: Linux-x86_64
                       runs-on: ubuntu-latest
-                      executable: vrchat
+                      executable: vrchat-toolkit
         runs-on: ${{ matrix.platform.runs-on }}
         timeout-minutes: 60
         steps:
@@ -89,14 +89,14 @@ jobs:
               shell: bash
               run: |
                   mkdir out
-                  asset="vrchat-${{ matrix.platform.os-name }}"
+                  asset="vrchat-toolkit-${{ matrix.platform.os-name }}"
                   exe="vrchat-toolkit/target/release/${{ matrix.platform.executable }}"
                   case "$exe" in *.exe) asset="$asset.exe" ;; esac
                   cp "$exe" "out/$asset"
                   (cd out && { sha256sum "$asset" 2>/dev/null || shasum -a 256 "$asset"; } > "$asset.sha256")
             - uses: actions/upload-artifact@v4
               with:
-                  name: vrchat-${{ matrix.platform.os-name }}
+                  name: vrchat-toolkit-${{ matrix.platform.os-name }}
                   path: out/*
                   if-no-files-found: error
                   retention-days: 1

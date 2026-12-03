@@ -1,4 +1,4 @@
-//! End-to-end checks of the `vrchat` binary against the sample bundle in `/tmp/sm4task`.
+//! End-to-end checks of the `vrchat-toolkit` binary against the sample bundle in `/tmp/sm4task`.
 //!
 //! stdout/stderr discipline itself is checked in `output_contract.rs`.
 
@@ -7,9 +7,9 @@ use std::process::Command;
 
 const SAMPLE_B: &str = "/tmp/sm4task/sample_b.bundle";
 
-/// Path of the `vrchat` binary cargo built for this test.
+/// Path of the `vrchat-toolkit` binary cargo built for this test.
 fn bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_vrchat"))
+    PathBuf::from(env!("CARGO_BIN_EXE_vrchat-toolkit"))
 }
 
 /// Run the binary and parse its single JSON line.
@@ -125,7 +125,7 @@ fn restore_writes_the_package_and_the_project_tree() {
         .expect("run vrchat");
     assert!(
         out.status.success(),
-        "vrchat restore failed: {}",
+        "vrchat-toolkit restore failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
     let doc: serde_json::Value = serde_json::from_slice(&out.stdout).expect("one JSON document");

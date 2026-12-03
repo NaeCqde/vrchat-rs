@@ -1,4 +1,4 @@
-//! `vrchat package`, `vrchat package-read` and `vrchat package-unpack`: `.unitypackage` I/O.
+//! `vrchat-toolkit package`, `vrchat-toolkit package-read` and `vrchat-toolkit package-unpack`: `.unitypackage` I/O.
 
 use crate::cli::Out;
 use crate::error::{Classify, Error, Kind, Result};
@@ -13,7 +13,7 @@ use unity_io::Bundle;
 use unity_package::Package;
 use vrchat_restore::{Options, RefMap};
 
-/// Arguments of `vrchat package`.
+/// Arguments of `vrchat-toolkit package`.
 pub struct Args<'a> {
     pub bundle: &'a Source,
     pub out: &'a Out,

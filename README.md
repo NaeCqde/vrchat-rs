@@ -1,31 +1,31 @@
-# vrchat-rs
+# vrchat-toolkit
 
 [English](README.en.md) | 日本語
 
-VRChat のアバターのバンドルを読み、`.unitypackage` を組み立てる Rust のワークスペースです。コマンド `vrchat` で、バンドル内のリグを調べ、バンドルを Unity プロジェクトに取り込める `.unitypackage` に書き出せます。
+VRChat のアバターのバンドルを読み、`.unitypackage` を組み立てる Rust のワークスペースです。コマンド `vrchat-toolkit` で、バンドル内のリグを調べ、バンドルを Unity プロジェクトに取り込める `.unitypackage` に書き出せます。
 
 ## クレート
 
 | クレート | 種別 | 内容 |
 |---|---|---|
-| `crates/vrchat-cli` | バイナリ `vrchat` | `avatar`、`package`、`restore`、`package-read`、`package-unpack` |
+| `crates/vrchat-cli` | バイナリ `vrchat-toolkit` | `avatar`、`package`、`restore`、`package-read`、`package-unpack` |
 | `crates/vrchat-api` | ライブラリ | `reqwest-toolkit` に VRChat の既定値 (ベース URL と `User-Agent`) を載せた薄い層 |
 
-`vrchat-api` はまだコマンドを持ちません。`vrchat` のサブコマンドは上の 5 つだけです。
+`vrchat-api` はまだコマンドを持ちません。`vrchat-toolkit` のサブコマンドは上の 5 つだけです。
 
-Unity 一般のクレートは `unity-rs` にあります。このリポジトリが使うのは次の 2 つです。
+Unity 一般のクレートは `unity-asset` にあります。このリポジトリが使うのは次の 2 つです。
 
 | クレート | 内容 |
 |---|---|
-| `unity-rs` の `crates/unity-rig` | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
-| `unity-rs` の `crates/unity-restore` | バンドルを `.unitypackage` に書き出す。API は feature `export` の後ろにあり、既定では無効 |
+| `unity-asset` の `crates/unity-rig` | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
+| `unity-asset` の `crates/unity-restore` | バンドルを `.unitypackage` に書き出す。API は feature `export` の後ろにあり、既定では無効 |
 
-既定で無効な feature はクレート側に置きます。`vrchat` は `unity-restore` を
+既定で無効な feature はクレート側に置きます。`vrchat-toolkit` は `unity-restore` を
 `features = ["export"]` 付きで読むので、`cargo build` でも `package` と `restore` が入ります。
 
 ## 依存
 
-`unity-rs` のクレートには git で依存します(`git = "https://github.com/NaeCqde/unity-rs"`、`branch = "main"`、使うリビジョンは `Cargo.lock` に固定)。
+`unity-asset` のクレートには git で依存します(`git = "https://github.com/NaeCqde/unity-asset"`、`branch = "main"`、使うリビジョンは `Cargo.lock` に固定)。
 
 - `unity-io`、`unity-model`、`unity-package`、`unity-textures`、`unity-yaml`、`unity-yaml-bridge`
 - `unity-rig`、`unity-restore`(`features = ["export"]`)
@@ -38,15 +38,15 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 
 ## コマンド
 
-`--json` と `--as <bundle|package|json>` はグローバルです。`vrchat --json avatar B` と `vrchat avatar B --json` は同じ意味になります。`--as` は、標準入力や拡張子の無い入力の形式を内容から判別できないときに使います。
+`--json` と `--as <bundle|package|json>` はグローバルです。`vrchat --json avatar B` と `vrchat-toolkit avatar B --json` は同じ意味になります。`--as` は、標準入力や拡張子の無い入力の形式を内容から判別できないときに使います。
 
 | コマンド | 内容 |
 |---|---|
-| `vrchat avatar <bundle>` | アバターごとに humanoid のボーンと `m_TOS` を解決する |
-| `vrchat package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す。`--out` を省くと標準出力に書く |
-| `vrchat restore <bundle>` | `package` を既定値で回し、Unity にそのまま開ける形（`<名前>.unitypackage` と `<名前>/`）を書く。解決できなかった名前を最後に列挙する |
-| `vrchat package-read <file>` | エントリの一覧と、パッケージの構造上の問題を出す |
-| `vrchat package-unpack <file> --out DIR` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` に展開する |
+| `vrchat-toolkit avatar <bundle>` | アバターごとに humanoid のボーンと `m_TOS` を解決する |
+| `vrchat-toolkit package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す。`--out` を省くと標準出力に書く |
+| `vrchat-toolkit restore <bundle>` | `package` を既定値で回し、Unity にそのまま開ける形（`<名前>.unitypackage` と `<名前>/`）を書く。解決できなかった名前を最後に列挙する |
+| `vrchat-toolkit package-read <file>` | エントリの一覧と、パッケージの構造上の問題を出す |
+| `vrchat-toolkit package-unpack <file> --out DIR` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` に展開する |
 
 入力はバンドル (`.vrca`、`.unity3d`、`.bundle`、`.bytes`、`.ab`)、`.unitypackage`、JSON の対応表のいずれかです。`-` を渡すと標準入力を読みます。`--json` を付けた `package` は `--out` が必須で、ファイル以外を指すと使用方法のエラーになります。
 
@@ -69,7 +69,7 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 
 ### まとめて復元する (`restore`)
 
-`vrchat restore B.vrca` は、`package` を既定値で回すだけの入口です。人が 1 回叩いて Unity に開ける形にすることを狙っています。
+`vrchat-toolkit restore B.vrca` は、`package` を既定値で回すだけの入口です。人が 1 回叩いて Unity に開ける形にすることを狙っています。
 
 - 出力はカレントディレクトリの `<バンドル名>.unitypackage` と、`<バンドル名>/Assets/...` (プロジェクトツリー)。`--out` と `--assets-dir` で変えられます。
 - 同梱のシェーダ / スクリプト表をそのまま使うので、表を手で渡す必要はありません (`--shader-map` / `--script-map` で重ねられます)。
@@ -118,13 +118,13 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 
 ## ライブラリ
 
-### unity-rig (`unity-rs`)
+### unity-rig (`unity-asset`)
 
-`unity-rs` の `crates/unity-rig` にあります。`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` は `HumanoidBinding { human_name, bone_name, node }` を返します。同じ名前のノードが複数あるときは、`m_HumanDescription.m_Skeleton` の親名が一致するノードを選びます。`resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` は `SkeletonBinding { hash, path, node }` を返し、`m_TOS` のパスをアニメーションパスで引きます。
+`unity-asset` の `crates/unity-rig` にあります。`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` は `HumanoidBinding { human_name, bone_name, node }` を返します。同じ名前のノードが複数あるときは、`m_HumanDescription.m_Skeleton` の親名が一致するノードを選びます。`resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` は `SkeletonBinding { hash, path, node }` を返し、`m_TOS` のパスをアニメーションパスで引きます。
 
-### unity-restore (`unity-rs`, 旧 `unity-export`)
+### unity-restore (`unity-asset`, 旧 `unity-export`)
 
-`unity-rs` の `crates/unity-restore` にあります。API は feature `export` の後ろにあり(`json`、`trivial`、`tables` も同様)、既定では無効です。`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` が 1 回の書き出しの入口です。`Options` はシェーダとスクリプトの対応表 (`RefMap`) を持ちます。`Exported` は `package` (`Package::write` にそのまま渡せる) と `report` を持ちます。
+`unity-asset` の `crates/unity-restore` にあります。API は feature `export` の後ろにあり(`json`、`trivial`、`tables` も同様)、既定では無効です。`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` が 1 回の書き出しの入口です。`Options` はシェーダとスクリプトの対応表 (`RefMap`) を持ちます。`Exported` は `package` (`Package::write` にそのまま渡せる) と `report` を持ちます。
 
 ### vrchat-api
 
@@ -144,7 +144,7 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 
 ## ビルドとテスト
 
-`unity-rs` を隣にチェックアウトしてから実行します。
+`unity-asset` を隣にチェックアウトしてから実行します。
 
 ```sh
 cargo build --release
@@ -163,4 +163,4 @@ cargo fmt --check
 - `release.yml`: タグ `v*` か手動実行でそのタグのリリースを作り、`main` への push では `latest` を更新します。成果物は macOS arm64、Windows x86_64、Linux x86_64 の 3 つで、macOS のものは自己署名し、それぞれに `.sha256` を添えます
 - `security.yml`: 週次のセキュリティ保守
 
-`ci.yml` と `release.yml` はどちらも、このリポジトリと `NaeCqde/unity-rs` を隣どうしにチェックアウトしてから cargo を実行します。
+`ci.yml` と `release.yml` はどちらも、このリポジトリと `NaeCqde/unity-asset` を隣どうしにチェックアウトしてから cargo を実行します。

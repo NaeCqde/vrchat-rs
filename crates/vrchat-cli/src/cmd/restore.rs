@@ -1,6 +1,6 @@
-//! `vrchat restore`: one command that turns a bundle into something a Unity project opens.
+//! `vrchat-toolkit restore`: one command that turns a bundle into something a Unity project opens.
 //!
-//! It is `vrchat package` with the defaults a person who just wants the avatar in Unity
+//! It is `vrchat-toolkit package` with the defaults a person who just wants the avatar in Unity
 //! needs: the `.unitypackage` and the project tree are named after the bundle and written
 //! next to the working directory, and the tables of shader and script GUIDs that ship with
 //! the crate are used, so no map has to be passed by hand.
@@ -15,7 +15,7 @@ use crate::input::Source;
 use crate::output::{Lines, Payload};
 use std::path::{Path, PathBuf};
 
-/// Arguments of `vrchat restore`.
+/// Arguments of `vrchat-toolkit restore`.
 pub struct Args<'a> {
     /// The bundle (`-` = stdin).
     pub bundle: &'a Source,
