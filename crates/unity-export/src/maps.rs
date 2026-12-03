@@ -6,6 +6,8 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use unity_package::Guid;
 
+use crate::link::{SCRIPT_FILE_ID as ScriptFileId, SHADER_FILE_ID as ShaderFileId};
+
 /// A reference target in another asset of the Unity project.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssetRef {
@@ -69,6 +71,22 @@ impl RefMap {
     /// Whether the map has no entries.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
+    }
+
+    /// Add every entry of `other`, replacing entries of the same name.
+    pub fn extend(&mut self, other: RefMap) {
+        self.entries.extend(other.entries);
+    }
+
+    /// The shader table shipped with this crate: names measured from Unity and from the
+    /// shader packages the bundles use.
+    pub fn bundled_shaders() -> Result<RefMap> {
+        RefMap::from_json(include_str!("../data/shader-map.json"), ShaderFileId)
+    }
+
+    /// The script table shipped with this crate: VRChat SDK classes measured in Unity.
+    pub fn bundled_scripts() -> Result<RefMap> {
+        RefMap::from_json(include_str!("../data/script-map.json"), ScriptFileId)
     }
 }
 
