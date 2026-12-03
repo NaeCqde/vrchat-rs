@@ -1,0 +1,15 @@
+[package]
+name = "vrchat-api"
+description = "VRChat REST API foundation: a blocking client with retries, 429 handling and a per-instance request interval"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+ureq = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
