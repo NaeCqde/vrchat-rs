@@ -60,13 +60,18 @@ pub fn run(a: &Args<'_>) -> Result<Payload> {
         .with_context(|| format!("parsing bundle {}", a.bundle.label()))
         .input()?;
     let name = bundle_name(a.bundle);
-    let mut opts = Options::default();
+    // The tables shipped with the crate: a bundle names its shaders and scripts, and these
+    // are the GUIDs those names have in a Unity project. A map given on the command line
+    // is layered over them.
+    let mut shaders = RefMap::bundled_shaders()?;
+    let mut scripts = RefMap::bundled_scripts()?;
     if let Some(m) = a.shader_map {
-        opts.shaders = ref_map(m, SHADER_FILE_ID)?;
+        shaders.extend(ref_map(m, SHADER_FILE_ID)?);
     }
     if let Some(m) = a.script_map {
-        opts.scripts = ref_map(m, SCRIPT_FILE_ID)?;
+        scripts.extend(ref_map(m, SCRIPT_FILE_ID)?);
     }
+    let opts = Options { shaders, scripts };
     let exported = unity_export::export(&bundle, &name, &opts).input()?;
     let bytes = exported.package.to_bytes().write()?;
     let path = match a.out {
