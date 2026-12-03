@@ -8,7 +8,7 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 
 | クレート | 種別 | 内容 |
 |---|---|---|
-| `crates/vrchat-cli` | バイナリ `vrchat` | `avatar`、`package`、`recover`、`package-read`、`package-unpack` |
+| `crates/vrchat-cli` | バイナリ `vrchat` | `avatar`、`package`、`restore`、`package-read`、`package-unpack` |
 | `crates/vrchat-api` | ライブラリ | VRChat REST API を叩く HTTP クライアントの土台 |
 
 `vrchat-api` はまだコマンドを持ちません。`vrchat` のサブコマンドは上の 5 つだけです。
@@ -18,18 +18,17 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 | クレート | 内容 |
 |---|---|
 | `unity-rs` の `crates/unity-rig` | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
-| `unity-rs` の `crates/unity-extract` | バンドルを `.unitypackage` に書き出す (旧 `unity-export`) |
+| `unity-rs` の `crates/unity-restore` | バンドルを `.unitypackage` に書き出す。API は feature `export` の後ろにあり、既定では無効 |
 
-`vrchat` は `unity-extract` を feature `extract` で読みます。この feature は既定で有効なので、
-`cargo build` でも `package` と `recover` が入ります。`--no-default-features` でビルドすると、
-書き出しのコマンドとその依存がまるごと外れます。
+既定で無効な feature はクレート側に置きます。`vrchat` は `unity-restore` を
+`features = ["export"]` 付きで読むので、`cargo build` でも `package` と `restore` が入ります。
 
 ## 依存
 
-`unity-rs` のクレートにはパスで依存します。
+`unity-rs` のクレートには git で依存します(`git = "https://github.com/NaeCqde/unity-rs"`、`branch = "main"`、使うリビジョンは `Cargo.lock` に固定)。
 
 - `unity-io`、`unity-model`、`unity-package`、`unity-textures`、`unity-yaml`、`unity-yaml-bridge`
-- `unity-rig`、`unity-extract` (feature `extract` のときだけ後者)
+- `unity-rig`、`unity-restore`(`features = ["export"]`)
 
 外部クレートは次のとおりです。
 
@@ -44,7 +43,7 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 |---|---|
 | `vrchat avatar <bundle>` | アバターごとに humanoid のボーンと `m_TOS` を解決する |
 | `vrchat package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す。`--out` を省くと標準出力に書く |
-| `vrchat recover <bundle>` | `package` を既定値で回し、Unity にそのまま開ける形（`<名前>.unitypackage` と `<名前>/`）を書く。解決できなかった名前を最後に列挙する |
+| `vrchat restore <bundle>` | `package` を既定値で回し、Unity にそのまま開ける形（`<名前>.unitypackage` と `<名前>/`）を書く。解決できなかった名前を最後に列挙する |
 | `vrchat package-read <file>` | エントリの一覧と、パッケージの構造上の問題を出す |
 | `vrchat package-unpack <file> --out DIR` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` に展開する |
 
@@ -67,15 +66,15 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 
 バンドルの型ツリーはランタイム用のレイアウトです。エディタ用のヘッダや `serializedVersion` が無く、ランタイム専用のフィールドを持ちます。そのままでは Unity が空のアセットとして読むことがあるため、`shape` モジュールが Unity 2022.3 の書く並びに直します。対象は Mesh、GameObject、Transform、SkinnedMeshRenderer、MeshRenderer、MeshFilter、Animator の 7 クラスです。並びは Unity 自身が保存した `refmesh.asset` と `refprefab.prefab` から採っています。
 
-### まとめて復元する (`recover`)
+### まとめて復元する (`restore`)
 
-`vrchat recover B.vrca` は、`package` を既定値で回すだけの入口です。人が 1 回叩いて Unity に開ける形にすることを狙っています。
+`vrchat restore B.vrca` は、`package` を既定値で回すだけの入口です。人が 1 回叩いて Unity に開ける形にすることを狙っています。
 
 - 出力はカレントディレクトリの `<バンドル名>.unitypackage` と、`<バンドル名>/Assets/...` (プロジェクトツリー)。`--out` と `--assets-dir` で変えられます。
 - 同梱のシェーダ / スクリプト表をそのまま使うので、表を手で渡す必要はありません (`--shader-map` / `--script-map` で重ねられます)。
 - 標準エラー出力の最後に、**表で解決できなかったシェーダ名とスクリプト名**を参照数つきで並べます。そこに出た名前が、Unity 側で「missing」になる部分です。0 件なら、その旨を 1 行で出します。
-- `--out -` は使い方のエラーにします。`recover` はプロジェクトツリーも書くコマンドで、パッケージだけを標準出力に流す使い方はしないためです (`package --out -` を使ってください)。
-- `--json` のときは、`package` のレポートに `recover` キー (`projectDir`、`unresolvedShaders`、`unresolvedScripts`) が加わります。
+- `--out -` は使い方のエラーにします。`restore` はプロジェクトツリーも書くコマンドで、パッケージだけを標準出力に流す使い方はしないためです (`package --out -` を使ってください)。
+- `--json` のときは、`package` のレポートに `restore` キー (`projectDir`、`unresolvedShaders`、`unresolvedScripts`) が加わります。
 
 ### 参照とレポート
 
@@ -122,9 +121,9 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 
 `unity-rs` の `crates/unity-rig` にあります。`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` は `HumanoidBinding { human_name, bone_name, node }` を返します。同じ名前のノードが複数あるときは、`m_HumanDescription.m_Skeleton` の親名が一致するノードを選びます。`resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` は `SkeletonBinding { hash, path, node }` を返し、`m_TOS` のパスをアニメーションパスで引きます。
 
-### unity-extract (`unity-rs`, 旧 `unity-export`)
+### unity-restore (`unity-rs`, 旧 `unity-export`)
 
-`unity-rs` の `crates/unity-extract` にあります。`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` が 1 回の書き出しの入口です。`Options` はシェーダとスクリプトの対応表 (`RefMap`) を持ちます。`Exported` は `package` (`Package::write` にそのまま渡せる) と `report` を持ちます。
+`unity-rs` の `crates/unity-restore` にあります。API は feature `export` の後ろにあり(`json`、`trivial`、`tables` も同様)、既定では無効です。`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` が 1 回の書き出しの入口です。`Options` はシェーダとスクリプトの対応表 (`RefMap`) を持ちます。`Exported` は `package` (`Package::write` にそのまま渡せる) と `report` を持ちます。
 
 ### vrchat-api
 

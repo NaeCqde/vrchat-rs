@@ -1,5 +1,5 @@
 //! `vrchat`: the VRChat side of the Unity tooling — humanoid rig inspection and
-//! `.unitypackage` export from an avatar bundle.
+//! `.unitypackage` restore from an avatar bundle.
 //!
 //! The input of every subcommand is a UnityFS bundle (`.vrca .unity3d .bundle .bytes .ab`);
 //! Unity project text assets are the core `unity` tool's business. A file argument may be `-`
@@ -28,11 +28,9 @@ mod output;
 
 use clap::{CommandFactory, FromArgMatches};
 use cli::{Cli, Cmd};
-#[cfg(feature = "extract")]
 use cli::Out;
 use error::{Error, Kind, Result};
 use input::{Format, Stdin};
-#[cfg(feature = "extract")]
 use input::Source;
 use output::Payload;
 use std::ffi::OsString;
@@ -42,7 +40,6 @@ use std::process::ExitCode;
 use tokio::io::AsyncWriteExt;
 
 /// Where the produced `.unitypackage` goes, checked against the output rules of `--json`.
-#[cfg(feature = "extract")]
 fn package_out(out: Option<&Out>, json: bool) -> Result<Out> {
     match (out, json) {
         (Some(Out::File(p)), _) => Ok(Out::File(p.clone())),
@@ -70,7 +67,6 @@ fn unpack_out(out: &Path) -> Result<PathBuf> {
 }
 
 /// Read an optional `--shader-map` / `--script-map` input.
-#[cfg(feature = "extract")]
 async fn map(
     arg: Option<&Path>,
     forced: Option<Format>,
@@ -93,7 +89,6 @@ async fn run(cli: &Cli) -> Result<Payload> {
             let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin).await?;
             cmd::avatar::run(&bundle)
         }
-        #[cfg(feature = "extract")]
         Cmd::Package {
             bundle,
             out,
@@ -115,8 +110,7 @@ async fn run(cli: &Cli) -> Result<Payload> {
             })
             .await
         }
-        #[cfg(feature = "extract")]
-        Cmd::Recover {
+        Cmd::Restore {
             bundle,
             out,
             assets_dir,
@@ -127,14 +121,14 @@ async fn run(cli: &Cli) -> Result<Payload> {
             // always writes a project tree too, so the package never goes to stdout.
             if out.as_ref() == Some(&Out::Stdout) {
                 return Err(Error::usage(
-                    "--out - puts the .unitypackage on stdout, which `recover` never does",
+                    "--out - puts the .unitypackage on stdout, which `restore` never does",
                     "pass --out <file>, or use `vrchat package --out -`",
                 ));
             }
             let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin).await?;
             let shader_map = map(shader_map.as_deref(), forced, "the shader map", &stdin).await?;
             let script_map = map(script_map.as_deref(), forced, "the script map", &stdin).await?;
-            cmd::recover::run(&cmd::recover::Args {
+            cmd::restore::run(&cmd::restore::Args {
                 bundle: &bundle,
                 out: out.as_ref(),
                 assets_dir: assets_dir.as_deref(),

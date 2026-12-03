@@ -6,8 +6,8 @@ name: security
 # token CLAUDE_CODE_OAUTH_TOKEN is no longer used). docs/SPEC.md (if present) is the up to date specification: when the code disagrees with it,
 # the code is wrong.
 #
-# The crates of `unity-rs` are path dependencies of this repository (`../../../unity-rs/crates/...`): the jobs that run the code
-# clone it next to the checkout, at `$GITHUB_WORKSPACE/../unity-rs`, where those paths point.
+# The crates of `unity-rs` are git dependencies (`git = "https://github.com/NaeCqde/unity-rs", branch = "main"`): cargo fetches the
+# revision recorded in `Cargo.lock`, nothing is cloned next to the checkout.
 #
 # 1. A pull request from this repository (not Dependabot's, not a draft, not the weekly job's own): the agent reviews the diff, fixes
 #    what it finds on the pull request branch (commits start with `[security-fix]`, which a new run does not review again) and
@@ -77,11 +77,6 @@ jobs:
                   ref: ${{ github.event.pull_request.head.ref }}
                   fetch-depth: 0
                   token: ${{ (github.event.pull_request.user.login == github.repository_owner && secrets.WEEKLY_SECURITY_TOKEN) || github.token }}
-            # The crates of `unity-rs` are path dependencies of this repository (`../../../unity-rs/crates/...`): they are
-            # checked out next to this one, where those paths point, so that the build and the tests work here as on a machine
-            # that has both. It is public code, the same one the CI checks out.
-            - name: Get unity-rs
-              run: git clone --depth 1 https://github.com/NaeCqde/unity-rs.git "$GITHUB_WORKSPACE/../unity-rs"
             - name: Decision file
               run: echo "DECISION=$RUNNER_TEMP/decision.json" >> "$GITHUB_ENV"
             - name: Was the last commit made by this job?
@@ -112,9 +107,8 @@ jobs:
                       BASE: ${{ github.base_ref }}   BRANCH: ${{ github.event.pull_request.head.ref }}
 
                       Security review of this pull request (the diff: `git diff origin/${{ github.base_ref }}...HEAD`), with `docs/SPEC.md`
-                      (if present) as the specification. The crates of `unity-rs` are path dependencies of this repository
-                      (`../../../unity-rs/crates/...`), cloned next to this checkout at `../unity-rs`: build and test from the root of
-                      this repository.
+                      (if present) as the specification. The crates of `unity-rs` are git dependencies of this repository, fetched
+                      by cargo from the revision in `Cargo.lock`: build and test from the root of this repository.
                       1. Look for vulnerabilities that can really be exploited: injection, path traversal, SSRF, broken authentication or
                          authorization, secrets in the code, unsafe deserialization, unsafe use of `unsafe`, dependency problems. Skip
                          style and theoretical issues. Read the surrounding code before you report something.
@@ -406,10 +400,6 @@ jobs:
                   [ "${prs:-0}" -gt 0 ] && run "$prs open Dependabot pull requests"
                   echo "run=false" >> "$GITHUB_OUTPUT"
                   echo "Nothing changed: the agent is not called."
-            # The path dependencies of this repository (see the top of this file).
-            - name: Get unity-rs
-              if: steps.gate.outputs.run == 'true'
-              run: git clone --depth 1 https://github.com/NaeCqde/unity-rs.git "$GITHUB_WORKSPACE/../unity-rs"
             - uses: actions/setup-node@v4
               if: steps.gate.outputs.run == 'true'
               with:
