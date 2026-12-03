@@ -1,7 +1,7 @@
 //! `vrchat package`, `vrchat package-read` and `vrchat package-unpack`: `.unitypackage` I/O.
 
 use crate::cli::Out;
-use crate::error::{Classify, Result};
+use crate::error::{Classify, Error, Kind, Result};
 use crate::input::Source;
 use crate::output::{human_size, Lines, Payload};
 use anyhow::Context;
@@ -55,7 +55,7 @@ fn ref_map(src: &Source, file_id: i64) -> Result<RefMap> {
 }
 
 /// Export a bundle as a `.unitypackage`.
-pub fn run(a: &Args<'_>) -> Result<Payload> {
+pub async fn run(a: &Args<'_>) -> Result<Payload> {
     let bundle = Bundle::from_bytes(&a.bundle.bytes)
         .with_context(|| format!("parsing bundle {}", a.bundle.label()))
         .input()?;
@@ -76,7 +76,8 @@ pub fn run(a: &Args<'_>) -> Result<Payload> {
     let bytes = exported.package.to_bytes().write()?;
     let path = match a.out {
         Out::File(p) => {
-            std::fs::write(p, &bytes)
+            tokio::fs::write(p, &bytes)
+                .await
                 .with_context(|| format!("writing {}", p.display()))
                 .write()?;
             p.display().to_string()
@@ -84,7 +85,7 @@ pub fn run(a: &Args<'_>) -> Result<Payload> {
         Out::Stdout => "-".to_owned(),
     };
     let project = match a.assets_dir {
-        Some(dir) => Some((dir, write_assets_dir(&exported.package, dir)?)),
+        Some(dir) => Some((dir, write_assets_dir(&exported.package, dir).await?)),
         None => None,
     };
     let report = &exported.report;
@@ -135,7 +136,7 @@ pub fn run(a: &Args<'_>) -> Result<Payload> {
 }
 
 /// Write the project tree (`<dir>/Assets/...` with `.meta` files) of a package.
-fn write_assets_dir(pkg: &Package, dir: &Path) -> Result<ProjectStats> {
+async fn write_assets_dir(pkg: &Package, dir: &Path) -> Result<ProjectStats> {
     let mut stats = ProjectStats { files: 0, bytes: 0 };
     for (_, e) in pkg.entries() {
         let target = dir.join(&e.pathname);
@@ -143,18 +144,20 @@ fn write_assets_dir(pkg: &Package, dir: &Path) -> Result<ProjectStats> {
         match &e.asset_bytes {
             Some(b) => {
                 if let Some(parent) = target.parent() {
-                    std::fs::create_dir_all(parent).write()?;
+                    tokio::fs::create_dir_all(parent).await.write()?;
                 }
-                std::fs::write(&target, b)
+                tokio::fs::write(&target, b)
+                    .await
                     .with_context(|| format!("writing {}", target.display()))
                     .write()?;
                 stats.files += 1;
                 stats.bytes += b.len() as u64;
             }
-            None => std::fs::create_dir_all(&target).write()?,
+            None => tokio::fs::create_dir_all(&target).await.write()?,
         }
         let text = e.meta.text();
-        std::fs::write(&meta, text)
+        tokio::fs::write(&meta, text)
+            .await
             .with_context(|| format!("writing {}", meta.display()))
             .write()?;
         stats.files += 1;
@@ -216,9 +219,8 @@ pub fn read(src: &Source) -> Result<Payload> {
 }
 
 /// Extract a `.unitypackage` to `<out>/<guid>/...`.
-pub fn unpack(src: &Source, out: &Path) -> Result<Payload> {
+pub async fn unpack(src: &Source, out: &Path) -> Result<Payload> {
     let pkg = open(src)?;
-    pkg.unpack(out).write()?;
     let count = pkg.len();
     let entries: Vec<Value> = pkg
         .entries()
@@ -232,6 +234,16 @@ pub fn unpack(src: &Source, out: &Path) -> Result<Payload> {
             })
         })
         .collect();
+    // `Package::unpack` writes the tree itself with `std::fs`, so it runs off the reactor.
+    let dir = out.to_path_buf();
+    tokio::task::spawn_blocking(move || pkg.unpack(&dir).write())
+        .await
+        .map_err(|e| {
+            Error::new(
+                Kind::Internal,
+                anyhow::anyhow!("the unpack task failed: {e}"),
+            )
+        })??;
     let doc = json!({
         "package": src.label(),
         "out": out.display().to_string(),

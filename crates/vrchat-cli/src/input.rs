@@ -12,8 +12,8 @@ use crate::error::{Classify, Error, Kind, Result};
 use anyhow::Context;
 use clap::ValueEnum;
 use std::cell::Cell;
-use std::io::Read;
 use std::path::Path;
+use tokio::io::{AsyncRead, AsyncReadExt};
 
 /// The path argument that means stdin.
 const STDIN: &str = "-";
@@ -121,10 +121,11 @@ fn unknown(bytes: &[u8], label: &str) -> Error {
 }
 
 /// Read a stream to EOF. The path may be a FIFO or a device, so the length is not known.
-fn read_stream(reader: &mut impl Read, label: &str) -> Result<Vec<u8>> {
+async fn read_stream(reader: &mut (impl AsyncRead + Unpin), label: &str) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     reader
         .read_to_end(&mut bytes)
+        .await
         .with_context(|| format!("reading {label}"))
         .io()?;
     Ok(bytes)
@@ -134,7 +135,7 @@ fn read_stream(reader: &mut impl Read, label: &str) -> Result<Vec<u8>> {
 ///
 /// `what` names the input in messages ("the bundle") and lets a second stdin read say which
 /// input already holds it.
-pub fn read(
+pub async fn read(
     arg: &Path,
     format: Format,
     forced: Option<Format>,
@@ -162,12 +163,14 @@ pub fn read(
             ));
         }
         stdin.claimed_by.set(Some(what));
-        read_stream(&mut std::io::stdin().lock(), &label)?
+        let mut input = tokio::io::stdin();
+        read_stream(&mut input, &label).await?
     } else {
-        let mut file = std::fs::File::open(arg)
+        let mut file = tokio::fs::File::open(arg)
+            .await
             .with_context(|| format!("reading {label}"))
             .input()?;
-        read_stream(&mut file, &label)?
+        read_stream(&mut file, &label).await?
     };
     debug!("read {label}: {} bytes", bytes.len());
     let declared = forced.or_else(|| from_extension(arg));

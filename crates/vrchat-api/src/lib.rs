@@ -8,14 +8,18 @@
 //! ```no_run
 //! use vrchat_api::{Client, Error};
 //!
-//! fn main() -> Result<(), Error> {
+//! #[tokio::main(flavor = "current_thread")]
+//! async fn main() -> Result<(), Error> {
 //!     let mut client = Client::builder().cookie("auth=...").build();
-//!     // A hook can log in again when the session ends; it gets the client by reference.
+//!     // A hook can log in again when the session ends; it gets the client by reference and
+//!     // may wait on IO of its own.
 //!     client.on_unauthorized(|client| {
-//!         client.set_cookie("auth=...");
-//!         Ok(())
+//!         Box::pin(async move {
+//!             client.set_cookie("auth=...");
+//!             Ok(())
+//!         })
 //!     });
-//!     let response = client.get("/users/me").send()?;
+//!     let response = client.get("/users/me").send().await?;
 //!     let me: serde_json::Value = response.json()?;
 //!     println!("{}", me["displayName"]);
 //!     Ok(())
@@ -55,8 +59,5 @@ pub use error::{ApiError, Error};
 pub use interval::RequestInterval;
 pub use retry::RetryPolicy;
 
-/// The header map of an answer (re-exported from `http`, which `ureq` uses).
-pub use ureq::http::HeaderMap;
-
-/// The status code type of `http`.
-pub use ureq::http::StatusCode;
+/// The header map of an answer (re-exported from `http`).
+pub use http::{HeaderMap, StatusCode};

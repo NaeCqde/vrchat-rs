@@ -4,8 +4,10 @@
 //! Every test here talks to a `TcpListener` of its own on `127.0.0.1`; nothing goes out to
 //! the network.
 
+use std::future::Future;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -42,9 +44,11 @@ impl Clock for FakeClock {
         self.base + self.elapsed()
     }
 
-    fn sleep(&self, duration: Duration) {
+    fn sleep(&self, duration: Duration) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        // Recorded as soon as the wait is asked for, not when the future is polled.
         *self.elapsed.lock().unwrap() += duration;
         self.sleeps.lock().unwrap().push(duration);
+        Box::pin(async {})
     }
 }
 
@@ -229,8 +233,8 @@ fn client(server: &Server, clock: Arc<FakeClock>) -> Client {
         .build()
 }
 
-#[test]
-fn a_429_waits_what_retry_after_says_plus_the_margin() {
+#[tokio::test]
+async fn a_429_waits_what_retry_after_says_plus_the_margin() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     server.reply(Reply::new(429).header("Retry-After", "3"));
@@ -239,6 +243,7 @@ fn a_429_waits_what_retry_after_says_plus_the_margin() {
     let response = client(&server, Arc::clone(&clock))
         .get("/users/me")
         .send()
+        .await
         .expect("the second try succeeds");
 
     assert_eq!(response.status, 200);
@@ -254,8 +259,8 @@ fn a_429_waits_what_retry_after_says_plus_the_margin() {
     );
 }
 
-#[test]
-fn a_429_without_retry_after_waits_the_configured_time() {
+#[tokio::test]
+async fn a_429_without_retry_after_waits_the_configured_time() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     server.reply(Reply::new(429));
@@ -264,20 +269,21 @@ fn a_429_without_retry_after_waits_the_configured_time() {
     client(&server, Arc::clone(&clock))
         .get("/x")
         .send()
+        .await
         .expect("the second try succeeds");
 
     assert_eq!(clock.sleeps(), vec![Duration::from_secs(3600)]);
 }
 
-#[test]
-fn a_429_is_given_up_after_rate_limit_tries() {
+#[tokio::test]
+async fn a_429_is_given_up_after_rate_limit_tries() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     server.reply(Reply::new(429));
     let mut client = client(&server, Arc::clone(&clock));
     client.retry_mut().rate_limit_tries = 2;
 
-    let error = client.get("/x").send().unwrap_err();
+    let error = client.get("/x").send().await.unwrap_err();
 
     assert_eq!(error.status(), Some(429));
     assert_eq!(server.hits().len(), 1 + 2, "the first try and two waits");
@@ -287,23 +293,23 @@ fn a_429_is_given_up_after_rate_limit_tries() {
     );
 }
 
-#[test]
-fn a_zero_rate_limit_wait_makes_a_429_an_error_at_once() {
+#[tokio::test]
+async fn a_zero_rate_limit_wait_makes_a_429_an_error_at_once() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     server.reply(Reply::new(429));
     let mut client = client(&server, Arc::clone(&clock));
     client.retry_mut().rate_limit_wait = Duration::ZERO;
 
-    let error = client.get("/x").send().unwrap_err();
+    let error = client.get("/x").send().await.unwrap_err();
 
     assert_eq!(error.status(), Some(429));
     assert_eq!(server.hits().len(), 1);
     assert!(clock.sleeps().is_empty());
 }
 
-#[test]
-fn a_500_is_retried_with_an_exponential_backoff() {
+#[tokio::test]
+async fn a_500_is_retried_with_an_exponential_backoff() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     server.reply(Reply::new(500));
@@ -317,7 +323,11 @@ fn a_500_is_retried_with_an_exponential_backoff() {
     policy.max_delay = Duration::from_secs(1);
     policy.max_attempts = 3;
 
-    client.get("/x").send().expect("the third try succeeds");
+    client
+        .get("/x")
+        .send()
+        .await
+        .expect("the third try succeeds");
 
     assert_eq!(server.hits().len(), 3);
     assert_eq!(
@@ -326,8 +336,8 @@ fn a_500_is_retried_with_an_exponential_backoff() {
     );
 }
 
-#[test]
-fn the_backoff_stops_at_max_delay_and_then_gives_up() {
+#[tokio::test]
+async fn the_backoff_stops_at_max_delay_and_then_gives_up() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     server.reply(Reply::new(500));
@@ -339,7 +349,7 @@ fn the_backoff_stops_at_max_delay_and_then_gives_up() {
     policy.max_delay = Duration::from_millis(150);
     policy.max_attempts = 3;
 
-    let error = client.get("/x").send().unwrap_err();
+    let error = client.get("/x").send().await.unwrap_err();
 
     assert_eq!(error.status(), Some(500));
     assert_eq!(server.hits().len(), 3);
@@ -350,15 +360,15 @@ fn the_backoff_stops_at_max_delay_and_then_gives_up() {
     );
 }
 
-#[test]
-fn the_interval_spaces_the_requests_of_one_client() {
+#[tokio::test]
+async fn the_interval_spaces_the_requests_of_one_client() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     let mut client = client(&server, Arc::clone(&clock));
     client.interval_mut().min_interval = Duration::from_millis(200);
 
     for _ in 0..3 {
-        client.get("/x").send().expect("a 200");
+        client.get("/x").send().await.expect("a 200");
     }
 
     let hits = server.hits();
@@ -378,19 +388,19 @@ fn the_interval_spaces_the_requests_of_one_client() {
     assert_eq!(hits[2].at, Duration::from_millis(400));
 }
 
-#[test]
-fn another_client_does_not_wait_for_this_one() {
+#[tokio::test]
+async fn another_client_does_not_wait_for_this_one() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     let mut first = client(&server, Arc::clone(&clock));
     first.interval_mut().min_interval = Duration::from_millis(200);
     let second = client(&server, Arc::clone(&clock));
 
-    first.get("/one").send().expect("a 200");
-    first.get("/two").send().expect("a 200");
+    first.get("/one").send().await.expect("a 200");
+    first.get("/two").send().await.expect("a 200");
     assert_eq!(clock.sleeps(), vec![Duration::from_millis(200)]);
 
-    second.get("/three").send().expect("a 200");
+    second.get("/three").send().await.expect("a 200");
     assert_eq!(
         clock.sleeps(),
         vec![Duration::from_millis(200)],
@@ -399,15 +409,19 @@ fn another_client_does_not_wait_for_this_one() {
     assert_eq!(server.hits().len(), 3);
 }
 
-#[test]
-fn a_rewritten_policy_changes_the_wait() {
+#[tokio::test]
+async fn a_rewritten_policy_changes_the_wait() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     server.reply(Reply::new(429));
     server.reply(Reply::new(200));
 
     let patient = client(&server, Arc::clone(&clock));
-    patient.get("/x").send().expect("a 200 after the wait");
+    patient
+        .get("/x")
+        .send()
+        .await
+        .expect("a 200 after the wait");
     assert_eq!(clock.sleeps(), vec![Duration::from_secs(3600)]);
 
     let clock_short = FakeClock::new();
@@ -416,12 +430,12 @@ fn a_rewritten_policy_changes_the_wait() {
     server_short.reply(Reply::new(200));
     let mut quick = client(&server_short, Arc::clone(&clock_short));
     quick.retry_mut().rate_limit_wait = Duration::from_millis(50);
-    quick.get("/x").send().expect("a 200 after the wait");
+    quick.get("/x").send().await.expect("a 200 after the wait");
     assert_eq!(clock_short.sleeps(), vec![Duration::from_millis(50)]);
 }
 
-#[test]
-fn a_401_goes_through_the_hook_once_and_the_request_is_sent_again() {
+#[tokio::test]
+async fn a_401_goes_through_the_hook_once_and_the_request_is_sent_again() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     server.reply(Reply::new(401));
@@ -439,10 +453,14 @@ fn a_401_goes_through_the_hook_once_and_the_request_is_sent_again() {
         assert_eq!(client.cookie().as_deref(), Some("auth=old"));
         hook_calls.fetch_add(1, Ordering::SeqCst);
         client.set_cookie("auth=new");
-        Ok(())
+        Box::pin(async { Ok(()) })
     });
 
-    client.get("/x").send().expect("the second try succeeds");
+    client
+        .get("/x")
+        .send()
+        .await
+        .expect("the second try succeeds");
 
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     let hits = server.hits();
@@ -451,8 +469,8 @@ fn a_401_goes_through_the_hook_once_and_the_request_is_sent_again() {
     assert_eq!(hits[1].header("cookie"), Some("auth=new"));
 }
 
-#[test]
-fn a_401_without_a_cookie_is_not_logged_in_again() {
+#[tokio::test]
+async fn a_401_without_a_cookie_is_not_logged_in_again() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     server.reply(Reply::new(401));
@@ -466,18 +484,18 @@ fn a_401_without_a_cookie_is_not_logged_in_again() {
     let hook_calls = Arc::clone(&calls);
     client.on_unauthorized(move |_| {
         hook_calls.fetch_add(1, Ordering::SeqCst);
-        Ok(())
+        Box::pin(async { Ok(()) })
     });
 
-    let error = client.get("/x").send().unwrap_err();
+    let error = client.get("/x").send().await.unwrap_err();
 
     assert_eq!(error.status(), Some(401));
     assert_eq!(calls.load(Ordering::SeqCst), 0);
     assert_eq!(server.hits().len(), 1);
 }
 
-#[test]
-fn a_401_is_retried_only_once() {
+#[tokio::test]
+async fn a_401_is_retried_only_once() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     server.reply(Reply::new(401));
@@ -493,18 +511,18 @@ fn a_401_is_retried_only_once() {
     client.on_unauthorized(move |client| {
         hook_calls.fetch_add(1, Ordering::SeqCst);
         client.set_cookie("auth=still-old");
-        Ok(())
+        Box::pin(async { Ok(()) })
     });
 
-    let error = client.get("/x").send().unwrap_err();
+    let error = client.get("/x").send().await.unwrap_err();
 
     assert_eq!(error.status(), Some(401));
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     assert_eq!(server.hits().len(), 2);
 }
 
-#[test]
-fn another_status_is_an_error_without_a_retry() {
+#[tokio::test]
+async fn another_status_is_an_error_without_a_retry() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     server.reply(Reply::new(404).body(r#"{"error":{"message":"not found"}}"#));
@@ -512,6 +530,7 @@ fn another_status_is_an_error_without_a_retry() {
     let error = client(&server, Arc::clone(&clock))
         .get("/users/nobody")
         .send()
+        .await
         .unwrap_err();
 
     assert_eq!(error.status(), Some(404));
@@ -522,8 +541,8 @@ fn another_status_is_an_error_without_a_retry() {
     assert!(clock.sleeps().is_empty());
 }
 
-#[test]
-fn the_request_reaches_the_server_as_it_was_built() {
+#[tokio::test]
+async fn the_request_reaches_the_server_as_it_was_built() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     let client = Client::builder()
@@ -541,11 +560,13 @@ fn the_request_reaches_the_server_as_it_was_built() {
         .header("X-Test", "1")
         .json(&serde_json::json!({ "name": "x" }))
         .send()
+        .await
         .expect("a 200");
     client
         .post("/auth/user")
         .form([("username", "a b"), ("password", "p&q")])
         .send()
+        .await
         .expect("a 200");
 
     let hits = server.hits();
@@ -569,8 +590,8 @@ fn the_request_reaches_the_server_as_it_was_built() {
     assert_eq!(form.body, b"username=a%20b&password=p%26q");
 }
 
-#[test]
-fn the_sdk_headers_and_the_cookie_stay_with_the_api() {
+#[tokio::test]
+async fn the_sdk_headers_and_the_cookie_stay_with_the_api() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     let client = Client::builder()
@@ -581,7 +602,7 @@ fn the_sdk_headers_and_the_cookie_stay_with_the_api() {
         .clock(Arc::clone(&clock))
         .build();
 
-    client.get("/x").send().expect("a 200");
+    client.get("/x").send().await.expect("a 200");
     // A full URL to another host (`localhost` is not `127.0.0.1` as a string): the cookie
     // and the SDK headers must not go there, the request's own header does.
     let elsewhere = server.base_url().replace("127.0.0.1", "localhost");
@@ -589,6 +610,7 @@ fn the_sdk_headers_and_the_cookie_stay_with_the_api() {
         .get(format!("{elsewhere}/elsewhere"))
         .header("X-Test", "1")
         .send()
+        .await
         .expect("a 200");
 
     let hits = server.hits();
@@ -599,8 +621,8 @@ fn the_sdk_headers_and_the_cookie_stay_with_the_api() {
     assert_eq!(hits[1].header("x-test"), Some("1"));
 }
 
-#[test]
-fn a_redirect_is_not_followed_so_credentials_stay_with_the_api() {
+#[tokio::test]
+async fn a_redirect_is_not_followed_so_credentials_stay_with_the_api() {
     let clock = FakeClock::new();
     let server = Server::start(Arc::clone(&clock));
     let elsewhere = Server::start(Arc::clone(&clock));
@@ -613,7 +635,7 @@ fn a_redirect_is_not_followed_so_credentials_stay_with_the_api() {
         .clock(Arc::clone(&clock))
         .build();
 
-    let error = client.get("/redirect").send().unwrap_err();
+    let error = client.get("/redirect").send().await.unwrap_err();
 
     assert_eq!(error.status(), Some(302));
     assert_eq!(server.hits().len(), 1);
@@ -623,8 +645,8 @@ fn a_redirect_is_not_followed_so_credentials_stay_with_the_api() {
     );
 }
 
-#[test]
-fn the_defaults_are_the_ones_documented() {
+#[tokio::test]
+async fn the_defaults_are_the_ones_documented() {
     let policy = RetryPolicy::default();
     assert_eq!(policy.max_attempts, 3);
     assert_eq!(policy.base_delay, Duration::from_millis(500));
@@ -644,5 +666,8 @@ fn the_defaults_are_the_ones_documented() {
         client.user_agent(),
         format!("vrchat-api/{}", env!("CARGO_PKG_VERSION"))
     );
-    assert!(matches!(client.get("users/me").send(), Err(Error::Url(_))));
+    assert!(matches!(
+        client.get("users/me").send().await,
+        Err(Error::Url(_))
+    ));
 }

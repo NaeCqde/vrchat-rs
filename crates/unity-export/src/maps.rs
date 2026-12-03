@@ -52,9 +52,10 @@ impl RefMap {
     }
 
     /// Read a JSON map file.
-    pub fn from_file(path: &std::path::Path, default_file_id: i64) -> Result<RefMap> {
-        let text =
-            std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    pub async fn from_file(path: &std::path::Path, default_file_id: i64) -> Result<RefMap> {
+        let text = tokio::fs::read_to_string(path)
+            .await
+            .with_context(|| format!("reading {}", path.display()))?;
         RefMap::from_json(&text, default_file_id).with_context(|| path.display().to_string())
     }
 
