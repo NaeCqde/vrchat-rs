@@ -18,7 +18,8 @@
 `.unitypackage` は `<guid>/pathname` を持つので、**DLL の GUID はパッケージの
 `.meta` から直接読める**。`fileID` は、そのアセンブリを実際に参照している
 `.unity` / `.prefab` / `.asset` の中の `m_Script: {fileID: ..., guid: ...}` を数えて採った
-（＝実測。推測値は 1 つも入れていない）。
+（＝実測。推測値は 1 つも入れていない）。そんなファイルに一度も出てこない 13 クラスは、
+SDK を入れた Unity でコンポーネントを付けて測った（「Unity で測った 13 クラス」の節）。
 
 - 取得元（一次情報）: `https://vrchat.github.io/packages/index.json`（公式 VPM リポジトリ "Official"）
   から辿れる GitHub Releases。docs の「現在の推奨」は
@@ -35,7 +36,7 @@
   **アセンブリの GUID は 3.8.2 と 3.10.6 で 12 本すべて一致**し、`fileID` も一致した
   （バージョン間で安定していることの実測）。
 
-## 表の中身（9 件、すべて実測）
+## 表の中身（22 件、すべて実測）
 
 | クラス | アセンブリ | アセンブリ GUID | fileID | 実測元の例 |
 |---|---|---|---|---|
@@ -48,6 +49,19 @@
 | `VRC.SDK3.Dynamics.Contact.Components.VRCContactReceiver` | VRC.SDK3.Dynamics.Contact.dll | `80f1b8067b0760e4bb45023bc2e9de66` | -1450912254 | 3.10.6 Robot Avatar |
 | `VRC.SDK3.Dynamics.Contact.Components.VRCContactSender` | VRC.SDK3.Dynamics.Contact.dll | `80f1b8067b0760e4bb45023bc2e9de66` | -802764141 | nadena.dev.modular-avatar `Samples/ClapSample.prefab`（3.10.6 同梱サンプルには無し） |
 | `VRC.Core.PipelineManager` | VRCCore-Editor.dll | `4ecd63eff847044b68db9453ce219299` | -1427037861 | 3.10.6 Robot Avatar |
+| `VRC.SDK3.Avatars.Components.VRCAvatarParameterDriver` | VRCSDK3A.dll | `67cc4cb7839cd3741b63733d5adf0442` | -706344726 | Unity で測定（下記）: animator の state に付けて `.controller` |
+| `VRC.SDK3.Avatars.Components.VRCAnimatorLayerControl` | VRCSDK3A.dll | `67cc4cb7839cd3741b63733d5adf0442` | -1936262289 | 同上 |
+| `VRC.SDK3.Avatars.Components.VRCAnimatorLocomotionControl` | VRCSDK3A.dll | `67cc4cb7839cd3741b63733d5adf0442` | -453519674 | 同上 |
+| `VRC.SDK3.Avatars.Components.VRCAnimatorPlayAudio` | VRCSDK3A.dll | `67cc4cb7839cd3741b63733d5adf0442` | 1859411423 | 同上 |
+| `VRC.SDK3.Avatars.Components.VRCAnimatorTemporaryPoseSpace` | VRCSDK3A.dll | `67cc4cb7839cd3741b63733d5adf0442` | 141706016 | 同上 |
+| `VRC.SDK3.Avatars.Components.VRCAnimatorTrackingControl` | VRCSDK3A.dll | `67cc4cb7839cd3741b63733d5adf0442` | -646210727 | 同上 |
+| `VRC.SDK3.Avatars.Components.VRCPlayableLayerControl` | VRCSDK3A.dll | `67cc4cb7839cd3741b63733d5adf0442` | 1852460640 | 同上 |
+| `VRC.SDK3.Avatars.Components.VRCStation` | VRCSDK3A.dll | `67cc4cb7839cd3741b63733d5adf0442` | 120943834 | Unity で測定: GameObject に付けて `.prefab` |
+| `VRC.SDK3.Avatars.Components.VRCHeadChop` | VRCSDK3A.dll | `67cc4cb7839cd3741b63733d5adf0442` | -1888410255 | 同上 |
+| `VRC.SDK3.Dynamics.Constraint.Components.VRCParentConstraint` | VRC.SDK3.Dynamics.Constraint.dll | `58e2f01a24261a14cb82e6d3399e8b16` | 575728033 | 同上 |
+| `VRC.SDK3.Dynamics.Constraint.Components.VRCPositionConstraint` | VRC.SDK3.Dynamics.Constraint.dll | `58e2f01a24261a14cb82e6d3399e8b16` | 1116338486 | 同上 |
+| `VRC.SDK3.Dynamics.Constraint.Components.VRCRotationConstraint` | VRC.SDK3.Dynamics.Constraint.dll | `58e2f01a24261a14cb82e6d3399e8b16` | 1788371120 | 同上 |
+| `VRC.SDK3.Dynamics.Constraint.Components.VRCScaleConstraint` | VRC.SDK3.Dynamics.Constraint.dll | `58e2f01a24261a14cb82e6d3399e8b16` | 41250163 | 同上 |
 
 アセンブリ GUID の全 12 本（未使用分も含む）:
 
@@ -66,32 +80,65 @@ VRCSDK3A-Editor               ed88f634f22f87443b6d34bb57c93fbe
 VRCSDK3A                      67cc4cb7839cd3741b63733d5adf0442
 ```
 
+## Unity で測った 13 クラス（2026-12-03）
+
+DLL 内のスクリプトの `fileID` は `pathname` からは読めず、Unity がクラス名から決める値。
+SDK・コミュニティ 83 パッケージの `.unity` / `.prefab` / `.asset` に `m_Script` として
+現れなかったクラス（実行時にアニメーション側から生成されるもの）は、**SDK を入れた
+Unity でそのコンポーネントを実際に付け、Unity が書いた YAML から読む**ことで測った。
+3.10.4 / 3.10.6 のサンプルでは、このうち `VRCAnimatorTrackingControl`、
+`VRCPlayableLayerControl`、`VRCAnimatorTemporaryPoseSpace`、`VRCAnimatorPlayAudio` の
+4 クラスが `.controller` の `m_Script` に現れ、下の表の値と一致する。
+
+- SDK: `com.vrchat.base` + `com.vrchat.avatars` の **3.10.6**（2026-10-30 公開）。
+  - 一次情報: 公式 VPM インデックス `https://vrchat.github.io/packages/index.json` の
+    両パッケージの最新安定版が 3.10.6（`3.11.0-beta.2` はベータ）。
+  - 一次情報: `https://creators.vrchat.com/releases/release-3-10-6` が
+    「SDK Version 3.10.6」「この SDK は今も Unity 2022.3 を使う。Unity 6 に上げるな」と明記。
+- 導入方法: Windows の VPM キャッシュ
+  `C:\Users\qwo\AppData\Local\VRChatCreatorCompanion\Repos\com.vrchat.{base,avatars}\vrc-get-com.vrchat.*-3.10.6.zip`
+  を展開し、探索用プロジェクト `C:\Users\qwo\u6proj` の `Packages/com.vrchat.base` と
+  `Packages/com.vrchat.avatars` に**埋め込みパッケージ**として置いた（`manifest.json` の
+  編集は不要。アセンブリの `.meta` はパッケージ同梱のものがそのまま使われるので GUID も公式のまま）。
+- 測定スクリプト: `Assets/Editor/Probe3.cs` を batchmode（`-executeMethod Probe3.Run`）で実行。
+  - `Component` 派生（Constraints 4、`VRCStation`、`VRCHeadChop`）: `GameObject` に
+    `AddComponent` → `PrefabUtility.SaveAsPrefabAsset` → 保存された `.prefab` の
+    `m_Script: {fileID, guid}` を読む。
+  - `StateMachineBehaviour` 派生（`VRCAnimator*` 6 と `VRCAvatarParameterDriver`）:
+    `AnimatorController.CreateAnimatorControllerAtPath` → state に
+    `AddStateMachineBehaviour(Type)` → 保存された `.controller` の `m_Script` を読む。
+  - どちらも Unity が書いた YAML をそのまま読み、推測値は入れていない。
+- 実行環境: **Unity 6000.0.67f1**（SDK の対応は 2022.3。Unity 6 でも同じ値が出た）。
+  - SDK **3.10.4 と 3.10.6 で 13 件すべて同一**の `(guid, fileID)`。
+  - 方法の裏取り: 既に表にあった 7 クラス（`PipelineManager`、`VRCAvatarDescriptor`、
+    `VRCSpatialAudioSource`、`VRCContactReceiver`、`VRCContactSender`、`VRCPhysBone`、
+    `VRCPhysBoneCollider`）も同じ方法で測り直し（`Probe4.cs`）、**実プロジェクトの YAML から
+    採った値と 20/20 一致**した。`VRCExpressionsMenu` / `VRCExpressionParameters` は
+    `ScriptableObject` なのでコンポーネントには付けられず、この方法の対象外
+    （表の値は従来どおり実アセットの `m_Script` から）。
+- **測れなかった型: 0 件**（13 件すべて測定済み）。
+
 ## 入っていないもの（＝実測できなかった）
 
-DLL 内のスクリプトの `fileID` は Unity がクラス名から決める値で、`pathname` からは読めない。
-SDK・コミュニティ 83 パッケージの `.unity` / `.prefab` / `.asset` のどこにも
-`m_Script` として現れないクラスは、**測る手段が無い**ので表に入れていない。
-`SioPCFT-baseline.vrca` の未解決 22 クラスのうち、次の 13 はこれに当たる:
+`SioPCFT-baseline.vrca` の未解決 22 クラスは 22 件すべてこの表に入っている。
+一般には、SDK にインスタンスが無く Unity で付けることもできない型（`ScriptableObject` を
+アセットとして保存しないもの、エディタ専用の型など）は、引き続きこの表に入れられない。
 
-```
-VRC.SDK3.Avatars.Components.VRCAvatarParameterDriver
-VRC.SDK3.Avatars.Components.VRCAnimatorLayerControl
-VRC.SDK3.Avatars.Components.VRCAnimatorLocomotionControl
-VRC.SDK3.Avatars.Components.VRCAnimatorPlayAudio
-VRC.SDK3.Avatars.Components.VRCAnimatorTemporaryPoseSpace
-VRC.SDK3.Avatars.Components.VRCAnimatorTrackingControl
-VRC.SDK3.Avatars.Components.VRCHeadChop
-VRC.SDK3.Avatars.Components.VRCPlayableLayerControl
-VRC.SDK3.Avatars.Components.VRCStation
-VRC.SDK3.Dynamics.Constraint.Components.VRCParentConstraint
-VRC.SDK3.Dynamics.Constraint.Components.VRCPositionConstraint
-VRC.SDK3.Dynamics.Constraint.Components.VRCRotationConstraint
-VRC.SDK3.Dynamics.Constraint.Components.VRCScaleConstraint
-```
+## 検証（実バンドルでの未解決件数）
 
-これらはアニメーションから実行時に生成されるコンポーネントで、SDK の
-サンプルアセットにインスタンスが 1 つも無い。埋めるには、実際にそのコンポーネントを
-使っている Unity プロジェクトのシーン/プレハブから `m_Script` を採るしかない。
+`SioPCFT-baseline.vrca` を同じバイナリで `--script-map` 付きで書き出した結果:
+
+| 表 | `unresolvedScript` のクラス数 | `unresolvedScript[].count` の合計 | 出力 `.unitypackage` のバイト数 |
+|---|---|---|---|
+| 9 件（この表の 13 件を入れる前） | 13 | 1170 | 202189161 |
+| 22 件（13 件を入れた後） | **0** | **0** | 202220251 |
+
+書き出した `.unitypackage` 側でも、`MonoBehaviour` 1298 個すべてに `m_Script` が付いた
+（13 件を入れる前は 45 個のみ）。未解決のクラス名は `VRCParentConstraint` など
+`m_AssemblyName` / `m_Namespace` / `m_ClassName` を持つ MonoScript 由来なので、
+バンドルのクラスが 1 つ残らず引けるようになったことになる。
+
+（`count` はリンク処理が数えた参照の延べ数で、書き出す `MonoBehaviour` の個数（1298）とは一致しない。）
 
 ## 更新のしかた
 
@@ -105,6 +152,16 @@ grep -rh 'm_Script: {fileID' base avatars | sort | uniq -c   # 出てくる (gui
 ```
 
 で照合し、値が変わっていないこと（変わらないはず）を確認してから表を足す。
+
+表に無いクラス（＝同梱アセットにインスタンスが無いクラス）は、SDK を入れた Unity で測る:
+
+1. プロジェクトの `Packages/` に `com.vrchat.base` と `com.vrchat.avatars` を展開して置く。
+2. `Assets/Editor/` に、対象の型を `Type.GetType("<完全名>")`（無ければアセンブリを
+   `Assembly.LoadFrom`）で引き、`AddComponent`（`StateMachineBehaviour` なら animator の
+   state に `AddStateMachineBehaviour`）して `.prefab` / `.controller` として保存する
+   エディタスクリプトを置く。
+3. `Unity.exe -batchmode -quit -projectPath <proj> -executeMethod <Class>.Run -logFile <log>`
+   で実行し、保存されたアセットの `m_Script: {fileID, guid}` を読む。
 
 ---
 
