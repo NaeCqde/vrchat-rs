@@ -72,7 +72,7 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 
 `PPtr` は、参照先のアセットの `{fileID, guid, type}` に書き換えます。書き換えられなかった参照は黙って捨てずにレポートへ残します。
 
-シェーダ名とスクリプトの対応表はクレートに同梱してあり、既定で使います (シェーダ 316 件、スクリプト 77 件)。`--shader-map` と `--script-map` で渡した表は、同梱の表に重ねます。
+シェーダ名とスクリプトの対応表はクレートに同梱してあり、既定で使います (シェーダ 316 件、スクリプト 72 件)。`--shader-map` と `--script-map` で渡した表は、同梱の表に重ねます。
 
 `--json` の `package` はレポートを 1 つの JSON で返します。キーは `bundleName`、`pathnameScheme`、`totals`、`classes`、`assets`、`references`、`rejected`、`unresolved` です。`unresolved` は未対応のシェーダ (`missingShader`)、解決できなかったスクリプト (`unresolvedScript`)、捨てた参照の種類 (`droppedReference`) を持ちます。
 
