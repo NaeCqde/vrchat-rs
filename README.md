@@ -8,12 +8,12 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 
 | クレート | 種別 | 内容 |
 |---|---|---|
-| `crates/vrchat-cli` | バイナリ `vrchat` | `avatar`、`package`、`package-read`、`package-unpack` |
+| `crates/vrchat-cli` | バイナリ `vrchat` | `avatar`、`package`、`recover`、`package-read`、`package-unpack` |
 | `crates/unity-rig` | ライブラリ | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
 | `crates/unity-export` | ライブラリ | バンドルを `.unitypackage` に書き出す |
 | `crates/vrchat-api` | ライブラリ | VRChat REST API を叩く HTTP クライアントの土台 |
 
-`vrchat-api` はまだコマンドを持ちません。`vrchat` のサブコマンドは上の 4 つだけです。
+`vrchat-api` はまだコマンドを持ちません。`vrchat` のサブコマンドは上の 5 つだけです。
 
 ## 依存
 
@@ -35,6 +35,7 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 |---|---|
 | `vrchat avatar <bundle>` | アバターごとに humanoid のボーンと `m_TOS` を解決する |
 | `vrchat package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す。`--out` を省くと標準出力に書く |
+| `vrchat recover <bundle>` | `package` を既定値で回し、Unity にそのまま開ける形（`<名前>.unitypackage` と `<名前>/`）を書く。解決できなかった名前を最後に列挙する |
 | `vrchat package-read <file>` | エントリの一覧と、パッケージの構造上の問題を出す |
 | `vrchat package-unpack <file> --out DIR` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` に展開する |
 
@@ -57,11 +58,21 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 
 バンドルの型ツリーはランタイム用のレイアウトです。エディタ用のヘッダや `serializedVersion` が無く、ランタイム専用のフィールドを持ちます。そのままでは Unity が空のアセットとして読むことがあるため、`shape` モジュールが Unity 2022.3 の書く並びに直します。対象は Mesh、GameObject、Transform、SkinnedMeshRenderer、MeshRenderer、MeshFilter、Animator の 7 クラスです。並びは Unity 自身が保存した `refmesh.asset` と `refprefab.prefab` から採っています。
 
+### まとめて復元する (`recover`)
+
+`vrchat recover B.vrca` は、`package` を既定値で回すだけの入口です。人が 1 回叩いて Unity に開ける形にすることを狙っています。
+
+- 出力はカレントディレクトリの `<バンドル名>.unitypackage` と、`<バンドル名>/Assets/...` (プロジェクトツリー)。`--out` と `--assets-dir` で変えられます。
+- 同梱のシェーダ / スクリプト表をそのまま使うので、表を手で渡す必要はありません (`--shader-map` / `--script-map` で重ねられます)。
+- 標準エラー出力の最後に、**表で解決できなかったシェーダ名とスクリプト名**を参照数つきで並べます。そこに出た名前が、Unity 側で「missing」になる部分です。0 件なら、その旨を 1 行で出します。
+- `--out -` は使い方のエラーにします。`recover` はプロジェクトツリーも書くコマンドで、パッケージだけを標準出力に流す使い方はしないためです (`package --out -` を使ってください)。
+- `--json` のときは、`package` のレポートに `recover` キー (`projectDir`、`unresolvedShaders`、`unresolvedScripts`) が加わります。
+
 ### 参照とレポート
 
 `PPtr` は、参照先のアセットの `{fileID, guid, type}` に書き換えます。書き換えられなかった参照は黙って捨てずにレポートへ残します。
 
-シェーダ名とスクリプトの対応表はクレートに同梱してあり、既定で使います (シェーダ 279 件、スクリプト 22 件)。`--shader-map` と `--script-map` で渡した表は、同梱の表に重ねます。
+シェーダ名とスクリプトの対応表はクレートに同梱してあり、既定で使います (シェーダ 311 件、スクリプト 22 件)。`--shader-map` と `--script-map` で渡した表は、同梱の表に重ねます。
 
 `--json` の `package` はレポートを 1 つの JSON で返します。キーは `bundleName`、`pathnameScheme`、`totals`、`classes`、`assets`、`references`、`rejected`、`unresolved` です。`unresolved` は未対応のシェーダ (`missingShader`)、解決できなかったスクリプト (`unresolvedScript`)、捨てた参照の種類 (`droppedReference`) を持ちます。
 

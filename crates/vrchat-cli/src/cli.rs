@@ -70,6 +70,25 @@ pub enum Cmd {
         #[arg(long)]
         script_map: Option<PathBuf>,
     },
+    /// Recover the avatar in one step: write `<name>.unitypackage` and `<name>/` beside the
+    /// working directory, using the shipped shader and script tables, and list the names
+    /// a Unity project will still show as missing.
+    Recover {
+        /// The bundle (`-` = stdin).
+        bundle: PathBuf,
+        /// The `.unitypackage` to write (default: `<bundle name>.unitypackage`).
+        #[arg(long)]
+        out: Option<Out>,
+        /// The project tree (default: `<bundle name>/`).
+        #[arg(long)]
+        assets_dir: Option<PathBuf>,
+        /// JSON map layered over the shipped table (`-` = stdin).
+        #[arg(long)]
+        shader_map: Option<PathBuf>,
+        /// JSON map layered over the shipped table (`-` = stdin).
+        #[arg(long)]
+        script_map: Option<PathBuf>,
+    },
     /// List the entries of a `.unitypackage` and check its structure.
     PackageRead {
         /// The package (`-` = stdin).
@@ -91,6 +110,7 @@ impl Cmd {
         match self {
             Cmd::Avatar { .. } => "avatar",
             Cmd::Package { .. } => "package",
+            Cmd::Recover { .. } => "recover",
             Cmd::PackageRead { .. } => "package-read",
             Cmd::PackageUnpack { .. } => "package-unpack",
         }
