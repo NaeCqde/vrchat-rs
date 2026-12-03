@@ -9,7 +9,7 @@ A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` fil
 | Crate | Kind | What it holds |
 |---|---|---|
 | `crates/vrchat-cli` | binary `vrchat` | `avatar`, `package`, `restore`, `package-read`, `package-unpack` |
-| `crates/unity-rig` | library | resolves humanoid bone names and `m_TOS` to scene graph nodes |
+| `crates/vrchat-restore` | library | `unity-restore`'s tables with VRChat's SDK scripts and `VRChat/*` shaders merged in |
 | `crates/vrchat-api` | library | the foundation of a HTTP client for the VRChat REST API |
 
 `vrchat-api` has no command yet; these five are the whole subcommand surface.
@@ -71,7 +71,7 @@ A bundle's type tree is the runtime layout: it lacks the editor header and `seri
 
 Every `PPtr` becomes `{fileID, guid, type}` towards the asset its target landed in. A reference that cannot be wired is kept in the report, never dropped silently.
 
-The shader and script tables are shipped with the crate and used by default (311 shaders, 22 scripts). Tables passed with `--shader-map` and `--script-map` are layered over them.
+The shader and script tables used by default hold 316 shaders and 72 scripts (`unity-restore`'s tables with VRChat's rows merged in). Tables passed with `--shader-map` and `--script-map` are layered over them.
 
 `package --json` returns the report as one JSON document with the keys `bundleName`, `pathnameScheme`, `totals`, `classes`, `assets`, `references`, `rejected` and `unresolved`. `unresolved` holds `missingShader`, `unresolvedScript` and `droppedReference`.
 
