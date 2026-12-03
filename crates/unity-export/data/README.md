@@ -84,8 +84,11 @@ VRCSDK3A                      67cc4cb7839cd3741b63733d5adf0442
 
 DLL 内のスクリプトの `fileID` は `pathname` からは読めず、Unity がクラス名から決める値。
 SDK・コミュニティ 83 パッケージの `.unity` / `.prefab` / `.asset` に `m_Script` として
-一度も現れないクラス（実行時にアニメーション側から生成されるもの）は、**SDK を入れた
+現れなかったクラス（実行時にアニメーション側から生成されるもの）は、**SDK を入れた
 Unity でそのコンポーネントを実際に付け、Unity が書いた YAML から読む**ことで測った。
+3.10.4 / 3.10.6 のサンプルでは、このうち `VRCAnimatorTrackingControl`、
+`VRCPlayableLayerControl`、`VRCAnimatorTemporaryPoseSpace`、`VRCAnimatorPlayAudio` の
+4 クラスが `.controller` の `m_Script` に現れ、下の表の値と一致する。
 
 - SDK: `com.vrchat.base` + `com.vrchat.avatars` の **3.10.6**（2026-10-30 公開）。
   - 一次情報: 公式 VPM インデックス `https://vrchat.github.io/packages/index.json` の
