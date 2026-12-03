@@ -2,9 +2,9 @@
 
 [English](README.en.md) | 日本語
 
-Rust 製 Unity ツール群の VRChat 側。アバターのバンドルが Unity の各種フォーマットを超えて何を意味するか。
+VRChat のアバターと `.unitypackage` を扱う Rust 製 CLI です。bundle から humanoid と rig を解決し、`.unitypackage` を組み立て・読み取り・展開します。
 
-コアのワークスペース `/Volumes/D/work/unity-rs` に**パス指定で**依存する（`unity-io`、`unity-model`、`unity-yaml`、`unity-yaml-bridge`、`unity-package`）。パース、型付きモデル、Unity のテキストアセット、バージョンのリターゲティングはそちらに残り、このリポジトリはアバター/rig と `.unitypackage` の組み立てパイプラインだけを持つ。
+コアのワークスペース `/Volumes/D/work/unity-rs` に**パス指定で**依存します（`unity-io`、`unity-model`、`unity-yaml`、`unity-yaml-bridge`、`unity-package`）。パース、型付きモデル、Unity のテキストアセット、バージョンの付け替えはコアにあります。このリポジトリが持つのは、アバターと rig の扱い、そして `.unitypackage` を組み立てる処理だけです。
 
 ```
 crates/unity-rig/       humanoid + skeleton binding (deps: unity-model, unity-io)
@@ -33,19 +33,19 @@ crates/vrchat-cli/      the `vrchat` binary
 | コマンド | 内容 |
 |---|---|
 | `vrchat avatar <bundle> [--json]` | humanoid のボーンをボーン名で rig のノードに解決し、TOS のパスも解決する |
-| `vrchat package <bundle> [--out F.unitypackage] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON] [--json]` | バンドルを `.unitypackage` としてエクスポートする。`--assets-dir` を付けるとプロジェクトツリー（`Assets/...` + `.meta`）も書き出す |
+| `vrchat package <bundle> [--out F.unitypackage] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON] [--json]` | bundle を `.unitypackage` にエクスポートする。`--assets-dir` を付けるとプロジェクトツリー（`Assets/...` + `.meta`）も書き出す |
 | `vrchat package-read <file> [--json]` | エントリ（guid、pathname、インポーター、サイズ）と構造上の問題 |
 | `vrchat package-unpack <file> --out DIR [--json]` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` を書き出す |
 
-入力は常に UnityFS のバンドル（`.vrca .unity3d .bundle .bytes .ab`）、または標準入力の `-` である。`-` から来た入力を判別できないときは、グローバルの `--as bundle|package|json` がその形式を指定する。Unity プロジェクトのテキストアセットはコアの `unity` ツールの担当である。
+入力は常に UnityFS の bundle（`.vrca .unity3d .bundle .bytes .ab`）、または標準入力の `-` です。`-` の入力を判別できないときは、グローバルの `--as bundle|package|json` がその形式を指定します。Unity プロジェクトのテキストアセットは、コアの `unity` ツールの担当です。
 
 ## 出力契約
 
-**標準出力はデータのみ。** そこに載るのは、ちょうど 1 つの JSON ドキュメント（`--json`）か、生成したファイルのバイト列（`--json` なしの `--out -`）のどちらかだけで、それ以外は何も載らない（末尾の改行は最大 1 つ）。**人間が読むものはすべて標準エラー出力に出す。** これはどちらのモードでも同じで、人間向けの結果テキスト、表、何を書き出したかの報告、進捗、警告、ログ行、`--help`/`--version`、そして人間向けのエラーが該当する。したがって `--json` なしでは、報告だけを行うコマンドは標準出力を空のままにし、ファイルを書き出すコマンドも `--out -` でない限り標準出力を空のままにする。
+**標準出力に載せるのはデータだけです。** 載るのは、ちょうど 1 つの JSON ドキュメント（`--json`）か、生成したファイルのバイト列（`--json` なしの `--out -`）のどちらか一方だけです。それ以外は何も出しません（末尾の改行は最大 1 つ）。**人間が読むものはすべて標準エラー出力に出します。** これはどちらのモードでも同じです。対象は、人間向けの結果テキスト、表、何を書き出したかの報告、進捗、警告、ログ行、`--help`/`--version`、そして人間向けのエラーです。そのため `--json` なしでは、報告だけのコマンドは標準出力を空のままにします。ファイルを書き出すコマンドも、`--out -` でない限り標準出力は空です。
 
-AI から呼ぶ場合: 標準出力はデータのみ（`--json` なら JSON、`--out -` ならファイルのバイト列）であり、人間が読むものはすべて標準エラー出力から読む。失敗時、標準出力は `{"error":"please read stderr"}` で、標準エラー出力にエラーオブジェクトが入る。
+AI から呼ぶときは、標準出力がデータだけです（`--json` なら JSON、`--out -` ならファイルのバイト列）。人間が読むものは、標準エラー出力から読みます。失敗すると、標準出力は `{"error":"please read stderr"}` になり、標準エラー出力にエラーオブジェクトが入ります。
 
-`--json` はグローバルである: `vrchat --json <sub> …` と `vrchat <sub> … --json` は同じコマンドになる。ドキュメントはバッファされ、失敗しうる処理をすべて終えた後に一度だけ書き出されるので、失敗しても中途半端なドキュメントが残ることはない。キーは lowerCamelCase で、ファイルを書き出すコマンドはそのファイル名を、バイト数と sha256 とともに報告する。
+`--json` はグローバルです。`vrchat --json <sub> …` と `vrchat <sub> … --json` は同じコマンドになります。ドキュメントはバッファされ、失敗しうる処理をすべて終えた後に一度だけ書き出されます。そのため失敗しても、中途半端なドキュメントは残りません。キーは lowerCamelCase です。ファイルを書き出すコマンドは、そのファイル名をバイト数と sha256 とともに報告します。
 
 ```sh
 vrchat avatar  B.vrca --json            # {"avatarCount":1,"avatars":[{"name":…,"humanBones":[…],"skeleton":[…]}]}
@@ -57,11 +57,11 @@ vrchat package-unpack F.unitypackage --out DIR --json
                                         # {"package":…,"out":…,"entryCount":2440,"entries":[{"guid":…,"pathname":…,"bytes":…,"sha256":…}]}
 ```
 
-`--out -` と `--json` は同時に標準出力を占有できない。その組み合わせは使用方法のエラーになる。
+`--out -` と `--json` は同時に標準出力を占有できません。この組み合わせは使用方法のエラーです。
 
 ### 診断
 
-`VRCHAT_LOG` は標準エラー出力のログレベルを設定する: `off`、`error`、`warn`（既定）、`info`、`debug`（`trace` は `debug` として扱う）。ログ行は標準エラー出力に `[level] …` の形で出て、標準出力には決して出ない。
+`VRCHAT_LOG` は標準エラー出力のログレベルを設定します: `off`、`error`、`warn`（既定）、`info`、`debug`（`trace` は `debug` として扱います）。ログ行は `[level] …` の形で標準エラー出力に出て、標準出力には決して出ません。
 
 ### 終了コード
 
@@ -76,13 +76,13 @@ vrchat package-unpack F.unitypackage --out DIR --json
 
 ### 失敗
 
-`--json` を付けた場合、失敗時は標準出力に 1 行だけ `{"error":"please read stderr"}` を出し、標準エラー出力に 1 つの JSON オブジェクトを出す:
+`--json` を付けた場合、失敗すると標準出力に 1 行だけ `{"error":"please read stderr"}` を出します。標準エラー出力には JSON オブジェクトを 1 つ出します:
 
 ```json
 {"error":{"message":"reading /nope/b.vrca: No such file or directory","kind":"input","command":"avatar","hint":"check the input path"}}
 ```
 
-`message` は人間向けの形式が `error: ` の後に出すのと同じテキストである。`hint` は提案があるときだけ現れる。`--json` なしでは、失敗は標準エラー出力の `error: <message>` になり、標準出力は空のままになる。
+`message` は、人間向けの形式が `error: ` の後に出すのと同じテキストです。`hint` は提案があるときだけ現れます。`--json` なしでは、失敗は標準エラー出力の `error: <message>` になり、標準出力は空のままです。
 
 ## ビルドとテスト
 
@@ -95,4 +95,4 @@ cargo fmt --check
 
 ## 分割する理由
 
-コアのワークスペースは汎用の Rust Unity ライブラリ（バンドルとテキストアセット、型付きモデル、シーングラフ、フォーマット変換）のままでいる。VRChat 固有の知識、つまり humanoid のスロット、アバターのバンドル、このパイプラインが生成する `.unitypackage` の prefab/マテリアル/テクスチャの結線は、こちら側に置く。そうすればコアに VRChat 前提が増えることはなく、こちら側はフォーマット層に触れずに変更できる。
+コアのワークスペースは、汎用の Rust Unity ライブラリのままです（bundle とテキストアセット、型付きモデル、シーングラフ、フォーマット変換）。VRChat 固有の知識はこちら側に置きます。humanoid のスロット、アバターの bundle、このパイプラインが生成する `.unitypackage` の prefab/マテリアル/テクスチャの結線がそれです。こうするとコアに VRChat の前提が増えません。こちら側も、フォーマット層に触れずに変更できます。
