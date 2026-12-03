@@ -52,6 +52,7 @@ fn avatar_resolves_every_humanoid_bone() {
 }
 
 #[test]
+#[cfg(feature = "extract")]
 fn package_read_and_unpack_agree_with_package() {
     if !sample() {
         return;
@@ -112,6 +113,7 @@ fn a_missing_input_exits_non_zero() {
 /// `recover` writes `<name>.unitypackage` and `<name>/` beside the working directory, and the
 /// shipped tables resolve most shader and script names on their own.
 #[test]
+#[cfg(feature = "extract")]
 fn recover_writes_the_package_and_the_project_tree() {
     if !sample() {
         return;
@@ -140,6 +142,7 @@ fn recover_writes_the_package_and_the_project_tree() {
 /// `recover` refuses `--out -`: the project tree is the point, and the package never goes to
 /// stdout here.
 #[test]
+#[cfg(feature = "extract")]
 fn recover_refuses_a_package_on_stdout() {
     let out = Command::new(bin())
         .args(["recover", SAMPLE_B, "--out", "-"])

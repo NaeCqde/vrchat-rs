@@ -20,12 +20,12 @@ A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` fil
 The `unity-rs` crates are path dependencies:
 
 - `unity-io`, `unity-model`, `unity-package`, `unity-textures`, `unity-yaml`, `unity-yaml-bridge`
+- `unity-rig`, and `unity-extract` (the latter only with the `extract` feature)
 
 External crates:
 
 - `anyhow` 1.0, `clap` 4.6 (derive), `serde` 1.0, `serde_json` 1.0
 - `reqwest` 0.12 (rustls, http2) and `tokio` 1.54 — the HTTP and the waits in `vrchat-api`, the file IO in the CLI
-- `png` 0.18 — a dev-dependency of `unity-export` tests
 
 ## Commands
 
@@ -109,13 +109,13 @@ A failure with `--json` writes one line `{"error":"please read stderr"}` on stdo
 
 ## Libraries
 
-### unity-rig
+### unity-rig (`unity-rs`)
 
-`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` returns `HumanoidBinding { human_name, bone_name, node }`. When several nodes share a bone name, the one whose parent matches the name in `m_HumanDescription.m_Skeleton` wins. `resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` returns `SkeletonBinding { hash, path, node }` by looking each `m_TOS` path up as an animation path.
+It lives in `crates/unity-rig` of `unity-rs`. `resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` returns `HumanoidBinding { human_name, bone_name, node }`. When several nodes share a bone name, the one whose parent matches the name in `m_HumanDescription.m_Skeleton` wins. `resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` returns `SkeletonBinding { hash, path, node }` by looking each `m_TOS` path up as an animation path.
 
-### unity-export
+### unity-extract (`unity-rs`, was `unity-export`)
 
-`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` is the entry point of one export. `Options` holds the shader and script tables (`RefMap`). `Exported` holds `package` (ready for `Package::write`) and `report`.
+It lives in `crates/unity-extract` of `unity-rs`. `export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` is the entry point of one export. `Options` holds the shader and script tables (`RefMap`). `Exported` holds `package` (ready for `Package::write`) and `report`.
 
 ### vrchat-api
 

@@ -67,6 +67,11 @@ jobs:
             - name: Test
               working-directory: vrchat-rs
               run: cargo test --locked
+            # The `extract` feature is on by default; the binary has to stay usable (and
+            # warning-free) without it, because that is what "off" means for a Cargo feature.
+            - name: Test without the exporter
+              working-directory: vrchat-rs
+              run: cargo test --locked --no-default-features -p vrchat-cli
             - name: Build
               working-directory: vrchat-rs
               run: cargo build --locked --release

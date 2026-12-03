@@ -10,6 +10,12 @@ publish.workspace = true
 name = "vrchat"
 path = "src/main.rs"
 
+[features]
+default = ["extract"]
+## The `.unitypackage` export (`package`, `recover`), through the `unity-extract` crate.
+## Off leaves the binary without the exporter and without its dependencies.
+extract = ["dep:unity-extract"]
+
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
@@ -18,5 +24,5 @@ tokio = { workspace = true, features = ["fs", "io-std", "io-util", "rt-multi-thr
 unity-io = { path = "../../../unity-rs/crates/unity-io" }
 unity-model = { path = "../../../unity-rs/crates/unity-model" }
 unity-package = { path = "../../../unity-rs/crates/unity-package" }
-unity-rig = { path = "../unity-rig" }
-unity-export = { path = "../unity-export" }
+unity-rig = { path = "../../../unity-rs/crates/unity-rig" }
+unity-extract = { path = "../../../unity-rs/crates/unity-extract", optional = true }

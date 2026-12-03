@@ -27,9 +27,13 @@ mod input;
 mod output;
 
 use clap::{CommandFactory, FromArgMatches};
-use cli::{Cli, Cmd, Out};
+use cli::{Cli, Cmd};
+#[cfg(feature = "extract")]
+use cli::Out;
 use error::{Error, Kind, Result};
-use input::{Format, Source, Stdin};
+use input::{Format, Stdin};
+#[cfg(feature = "extract")]
+use input::Source;
 use output::Payload;
 use std::ffi::OsString;
 use std::io::Write;
@@ -38,6 +42,7 @@ use std::process::ExitCode;
 use tokio::io::AsyncWriteExt;
 
 /// Where the produced `.unitypackage` goes, checked against the output rules of `--json`.
+#[cfg(feature = "extract")]
 fn package_out(out: Option<&Out>, json: bool) -> Result<Out> {
     match (out, json) {
         (Some(Out::File(p)), _) => Ok(Out::File(p.clone())),
@@ -65,6 +70,7 @@ fn unpack_out(out: &Path) -> Result<PathBuf> {
 }
 
 /// Read an optional `--shader-map` / `--script-map` input.
+#[cfg(feature = "extract")]
 async fn map(
     arg: Option<&Path>,
     forced: Option<Format>,
@@ -87,6 +93,7 @@ async fn run(cli: &Cli) -> Result<Payload> {
             let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin).await?;
             cmd::avatar::run(&bundle)
         }
+        #[cfg(feature = "extract")]
         Cmd::Package {
             bundle,
             out,
@@ -108,6 +115,7 @@ async fn run(cli: &Cli) -> Result<Payload> {
             })
             .await
         }
+        #[cfg(feature = "extract")]
         Cmd::Recover {
             bundle,
             out,

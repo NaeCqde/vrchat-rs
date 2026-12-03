@@ -3,6 +3,7 @@
 use crate::input::Format;
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
+#[cfg(feature = "extract")]
 use std::str::FromStr;
 
 /// `vrchat`: VRChat avatar rig inspection and `.unitypackage` export.
@@ -25,6 +26,7 @@ pub struct Cli {
 }
 
 /// Where a produced file goes: a path exactly as given, or stdout for `-`.
+#[cfg(feature = "extract")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
     /// The produced file is the payload of stdout (refused together with `--json`).
@@ -33,6 +35,7 @@ pub enum Out {
     File(PathBuf),
 }
 
+#[cfg(feature = "extract")]
 impl FromStr for Out {
     type Err = std::convert::Infallible;
 
@@ -54,6 +57,7 @@ pub enum Cmd {
         bundle: PathBuf,
     },
     /// Export the bundle as a `.unitypackage` (prefab, materials, textures, animations, assets).
+    #[cfg(feature = "extract")]
     Package {
         /// The bundle (`-` = stdin).
         bundle: PathBuf,
@@ -73,6 +77,7 @@ pub enum Cmd {
     /// Recover the avatar in one step: write `<name>.unitypackage` and `<name>/` beside the
     /// working directory, using the shipped shader and script tables, and list the names
     /// a Unity project will still show as missing.
+    #[cfg(feature = "extract")]
     Recover {
         /// The bundle (`-` = stdin).
         bundle: PathBuf,
@@ -109,7 +114,9 @@ impl Cmd {
     pub fn name(&self) -> &'static str {
         match self {
             Cmd::Avatar { .. } => "avatar",
+            #[cfg(feature = "extract")]
             Cmd::Package { .. } => "package",
+            #[cfg(feature = "extract")]
             Cmd::Recover { .. } => "recover",
             Cmd::PackageRead { .. } => "package-read",
             Cmd::PackageUnpack { .. } => "package-unpack",
