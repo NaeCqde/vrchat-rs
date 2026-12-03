@@ -2,120 +2,142 @@
 
 English | [日本語](README.md)
 
-The VRChat side of the Rust Unity tooling. It reads an avatar bundle past the Unity formats and
-works with the humanoid rig, then builds, inspects and unpacks `.unitypackage` files.
+A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` files. The `vrchat` command inspects a bundle's rigs and exports the bundle as a `.unitypackage` a Unity project can import.
 
-It depends on the core workspace `/Volumes/D/work/unity-rs` **by path** (`unity-io`, `unity-model`,
-`unity-yaml`, `unity-yaml-bridge`, `unity-package`). Parsing, the typed model, Unity text assets
-and version retargeting live there. This repository holds only the avatar and rig handling, plus
-the pipeline that assembles a `.unitypackage`.
+The repository does not build alone: `../unity-rs` has to be checked out next to it. Reading and writing bundles and text assets, the typed model and the scene graph live in the `unity-rs` crates.
 
-```
-crates/unity-rig/       humanoid + skeleton binding (deps: unity-model, unity-io)
-  src/lib.rs            `resolve_humanoid`, `resolve_skeleton`, `HumanoidBinding`, `SkeletonBinding`
-  tests/humanoid.rs     every humanoid slot of the sample avatar maps to a rig node
-crates/unity-export/    bundle -> `.unitypackage` (deps: unity-io, unity-model, unity-package, unity-yaml*)
-  src/plan.rs           asset set, GUIDs, pathnames, owner table (bundle object -> asset + local file id)
-  src/prefab.rs         prefab membership: root Transform -> GameObject, components, children
-  src/link.rs           PPtr rewriting (`Linker`), shader/script resolution, reference statistics
-  src/convert.rs        object -> YAML document; Texture2D -> PNG + `TextureImport` (texture.rs)
-  src/names.rs, maps.rs deterministic GUIDs and pathnames; `--shader-map` / `--script-map` tables
-  src/report.rs         the manifest (`Report::to_json`)
-  src/shape/            the Unity-2022 asset layout the exporter targets (`specs`, `objects`, `pod`)
-  tests/                determinism, structure, fidelity, texture output, shape diff
-crates/vrchat-cli/      the `vrchat` binary
-  src/cli.rs            `avatar`, `package`, `package-read`, `package-unpack`
-  src/output.rs         the output contract: `Payload`, `emit` (stdout data, stderr human text)
-  src/diag.rs           `VRCHAT_LOG` diagnostics, on stderr
-  src/error.rs          failure kinds, exit codes, the `--json` error envelope
-  src/cmd/avatar.rs     humanoid bones and `m_TOS` paths resolved against the scene graph
-  src/cmd/package.rs    `.unitypackage` write, list and unpack
-```
+## Crates
+
+| Crate | Kind | What it holds |
+|---|---|---|
+| `crates/vrchat-cli` | binary `vrchat` | `avatar`, `package`, `package-read`, `package-unpack` |
+| `crates/unity-rig` | library | resolves humanoid bone names and `m_TOS` to scene graph nodes |
+| `crates/unity-export` | library | exports a bundle as a `.unitypackage` |
+| `crates/vrchat-api` | library | the foundation of a HTTP client for the VRChat REST API |
+
+`vrchat-api` has no command yet; these four are the whole subcommand surface.
+
+## Dependencies
+
+The `unity-rs` crates are path dependencies:
+
+- `unity-io`, `unity-model`, `unity-package`, `unity-textures`, `unity-yaml`, `unity-yaml-bridge`
+
+External crates:
+
+- `anyhow` 1.0, `clap` 4.6 (derive), `serde` 1.0, `serde_json` 1.0
+- `ureq` 3.5 (rustls, blocking) — used by `vrchat-api` only; there is no `tokio`
+- `png` 0.18 — a dev-dependency of `unity-export` tests
 
 ## Commands
 
-| command | what it does |
-|---|---|
-| `vrchat avatar <bundle> [--json]` | humanoid bones resolved to rig nodes by bone name, TOS paths resolved |
-| `vrchat package <bundle> [--out F.unitypackage] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON] [--json]` | export the bundle as a `.unitypackage`; `--assets-dir` also writes a project tree (`Assets/...` + `.meta`) |
-| `vrchat package-read <file> [--json]` | entries (guid, pathname, importer, size) and structural problems |
-| `vrchat package-unpack <file> --out DIR [--json]` | writes `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
+`--json` and `--as <bundle|package|json>` are global: `vrchat --json avatar B` and `vrchat avatar B --json` are the same command. `--as` names the format of a stdin or extensionless input when its content cannot be sniffed.
 
-Input is always a UnityFS bundle (`.vrca .unity3d .bundle .bytes .ab`), or `-` for stdin. The
-global `--as bundle|package|json` names the format when a `-` input cannot be sniffed. Unity
-project text assets belong to the core `unity` tool.
+| Command | What it does |
+|---|---|
+| `vrchat avatar <bundle>` | resolves each avatar's humanoid bones and `m_TOS` |
+| `vrchat package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | writes the `.unitypackage`; without `--out` it goes to stdout |
+| `vrchat package-read <file>` | lists the entries and the structural problems of a package |
+| `vrchat package-unpack <file> --out DIR` | extracts to `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
+
+An input is a bundle (`.vrca`, `.unity3d`, `.bundle`, `.bytes`, `.ab`), a `.unitypackage` or a JSON reference map. `-` reads stdin. `package` with `--json` needs `--out`, and anything but a file there is a usage error.
+
+### What `package` writes
+
+- one `.prefab` per root Transform
+- `.mat`, `.anim`, `.controller`, `.mask`
+- Mesh, Avatar and ScriptableObject as `.asset`
+- Texture2D as `.png` (8-bit RGBA) with a `TextureImporter`
+- AudioClip as `.ogg`, `.wav`, `.mp3` or `.aac` in its own container, with an `AudioImporter`; `.fsb` is written too, but Unity cannot import it
+- RenderTexture as `.renderTexture` with a `NativeFormatImporter`
+- Cubemap as six PNGs (one per face) plus `<name>.json`; Unity cannot import a cubemap from images, so only the pixels and the face order survive
+- the folders `Assets/<bundle name>` and `Assets/<bundle name>/<Class>`
+
+A pathname is `Assets/<bundle name>/<Class>/<name or path id>.<ext>`. A GUID is `sha256(bundle name, class, path id)` shaped like a v4 GUID. Both are deterministic: the same input gives the same values.
+
+### Unity's own layout
+
+A bundle's type tree is the runtime layout: it lacks the editor header and `serializedVersion`, and carries runtime-only fields. Unity may load such a document as an empty asset, so the `shape` module rewrites it in the key order Unity 2022.3 writes. The classes are Mesh, GameObject, Transform, SkinnedMeshRenderer, MeshRenderer, MeshFilter and Animator. The order is taken from `refmesh.asset` and `refprefab.prefab`, both saved by Unity itself.
+
+### References and the report
+
+Every `PPtr` becomes `{fileID, guid, type}` towards the asset its target landed in. A reference that cannot be wired is kept in the report, never dropped silently.
+
+The shader and script tables are shipped with the crate and used by default (279 shaders, 22 scripts). Tables passed with `--shader-map` and `--script-map` are layered over them.
+
+`package --json` returns the report as one JSON document with the keys `bundleName`, `pathnameScheme`, `totals`, `classes`, `assets`, `references`, `rejected` and `unresolved`. `unresolved` holds `missingShader`, `unresolvedScript` and `droppedReference`.
 
 ## Output contract
 
-**stdout is data only.** It carries either exactly one JSON document (`--json`) or the produced
-file's bytes (`--out -` without `--json`), and nothing else — one trailing newline at most.
-**Everything human-readable goes to stderr**, in both modes: the human result text, tables,
-reports of what was written, progress, warnings, log lines, `--help`/`--version`, and the human
-error. So without `--json` a command that only reports leaves stdout empty, and a command that
-writes a file leaves stdout empty unless `--out -`.
+**stdout carries data only**: one JSON document with `--json`, or the produced file's bytes with `package --out -`. Nothing else. Everything human-readable goes to stderr: result summaries, reports of what was written, progress, warnings, logs, `--help`, `--version` and error messages.
 
-For an AI caller, stdout is data only: JSON with `--json`, file bytes with `--out -`. Read stderr
-for everything a human reads. On failure, stdout is `{"error":"please read stderr"}` and stderr
-holds the error object.
+A command that only reports leaves stdout empty without `--json`. `--help` and `--version` go to stderr and exit 0.
 
-`--json` is global: `vrchat --json <sub> …` and `vrchat <sub> … --json` are the same command.
-The document is buffered and written once, after all fallible work, so a failure never leaves a
-partial document behind. Keys are lowerCamelCase; a command that writes files names them, with
-byte counts and sha256.
+### Failure
 
-```sh
-vrchat avatar  B.vrca --json            # {"avatarCount":1,"avatars":[{"name":…,"humanBones":[…],"skeleton":[…]}]}
-vrchat package B.vrca --out F.unitypackage --json
-                                        # {"bundleName":…,"totals":{…},"classes":[…],"assets":[…],"archive":{…},"references":{…}}
-vrchat package-read F.unitypackage --json
-                                        # {"package":…,"entries":[{"guid":…,"pathname":…,"bytes":…}],"problems":[],"skipped":…}
-vrchat package-unpack F.unitypackage --out DIR --json
-                                        # {"package":…,"out":…,"entryCount":2440,"entries":[{"guid":…,"pathname":…,"bytes":…,"sha256":…}]}
-```
-
-`--out -` and `--json` cannot both own stdout: that combination is a usage error.
-
-### Diagnostics
-
-`VRCHAT_LOG` sets the stderr log level: `off`, `error`, `warn` (the default), `info`, `debug`
-(`trace` counts as `debug`). Log lines are `[level] …` on stderr and never on stdout.
-
-### Exit codes
-
-| code | meaning |
-|---|---|
-| 0 | success |
-| 1 | nothing to report (reserved; no command means this today) |
-| 2 | usage: bad command line (`kind: "usage"`) |
-| 3 | input: an input could not be read, parsed or understood (`kind: "input"`) |
-| 4 | io: a file or stream could not be written, or a stream read failed (`kind: "write"`, `"io"`) |
-| 5 | internal: a bug in the tool (`kind: "internal"`) |
-
-### Failures
-
-With `--json` a failure prints exactly one line on stdout, `{"error":"please read stderr"}`,
-and one JSON object on stderr:
+A failure with `--json` writes one line `{"error":"please read stderr"}` on stdout, and one object of this shape on stderr:
 
 ```json
 {"error":{"message":"reading /nope/b.vrca: No such file or directory","kind":"input","command":"avatar","hint":"check the input path"}}
 ```
 
-`message` is the same text the human form prints after `error: `; `hint` appears only when there
-is a suggestion. Without `--json` the failure is `error: <message>` on stderr and stdout stays
-empty.
+`message` is the same text the human form prints after `error: `. `hint` appears only when there is a suggestion. Without `--json` the failure is `error: <message>` on stderr.
+
+### Diagnostics
+
+`VRCHAT_LOG` sets the log level: `off`, `error`, `warn` (the default), `info`, `debug` (`trace` counts as `debug`). Log lines read `[level] ...` and go to stderr.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | success |
+| 1 | nothing to report (reserved; no command returns it today) |
+| 2 | usage: a bad command line (`kind: "usage"`) |
+| 3 | input: unreadable, unparsable or not understood (`kind: "input"`) |
+| 4 | output: a file or stream could not be written (`kind: "write"` / `"io"`) |
+| 5 | internal: a bug in the tool (`kind: "internal"`) |
+
+## Libraries
+
+### unity-rig
+
+`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` returns `HumanoidBinding { human_name, bone_name, node }`. When several nodes share a bone name, the one whose parent matches the name in `m_HumanDescription.m_Skeleton` wins. `resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` returns `SkeletonBinding { hash, path, node }` by looking each `m_TOS` path up as an animation path.
+
+### unity-export
+
+`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` is the entry point of one export. `Options` holds the shader and script tables (`RefMap`). `Exported` holds `package` (ready for `Package::write`) and `report`.
+
+### vrchat-api
+
+A `Client` is one session (its cookie and SDK headers), one retry policy and one request interval. Requests are built with `client.get/post/put/patch/delete(path)`, given `.query()`, `.header()`, `.json()`, `.form()`, `.body()` or `.timeout()`, and sent with `.send()`. A response has `status`, `headers` and `body`, and offers `.text()` and `.json::<T>()`.
+
+- a 429 is waited out with `Retry-After` (plus a 5-second margin by default) or `rate_limit_wait`, up to `rate_limit_tries` waits
+- a 5xx or a communication error is retried with an exponential backoff (500 ms doubling, capped at 30 s, with jitter) up to `max_attempts` attempts
+- a 401 calls the `on_unauthorized` hook once per request, then sends the request again
+- every wait goes through `Clock`, so a test measures the waits without waiting
+
+The defaults are `https://api.vrchat.cloud/api/1` for `base_url`, `vrchat-api/<version>` for `User-Agent`, 30 s to connect, 60 s of read timeout and no request interval (0). The cookie and SDK headers are only sent to the origin of the base URL, and redirects are not followed.
+
+Limits: the real API has not been called yet (the tests use a fake server on `127.0.0.1`). There is no S3 upload procedure, no paging and no typed JSON.
 
 ## Build and test
 
-```
-cargo build --offline --release      # needs ../unity-rs checked out next to this directory
-cargo test  --offline --release      # bundle-dependent tests skip themselves when /tmp/sm4task is absent
-cargo clippy --offline --all-targets -- -D warnings
+```sh
+cargo build --release
+cargo test  --release
+cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-## Why the split
+There are 61 tests. A test that needs a sample bundle skips itself when `/tmp/sm4task/sample_a.bundle` and `/tmp/sm4task/sample_b.bundle` are missing.
 
-The core workspace stays a general Rust Unity library (bundle and text assets, typed model, scene
-graph, format conversion). VRChat-specific knowledge lives here: humanoid slots, avatar bundles,
-and the `.unitypackage` prefab/material/texture wiring this pipeline produces. That keeps VRChat
-assumptions out of the core, and lets this side change without touching the format layer.
+Release builds use `lto = true` and `codegen-units = 1`.
+
+## CI
+
+- `ci.yml`: on every push and pull request, tests on Windows, macOS and Linux, then builds four platforms (Linux x86_64, Linux aarch64, Windows x86_64, macOS arm64)
+- `release.yml`: a `v*` tag or a manual run releases that tag; a push to `main` updates `latest`. The artifacts are macOS arm64, Windows x86_64 and Linux x86_64; the macOS one is self-signed and each file gets a `.sha256`
+- `security.yml`: the weekly security maintenance
+
+`ci.yml` and `release.yml` both check this repository and `NaeCqde/unity-rs` out side by side before running cargo.
