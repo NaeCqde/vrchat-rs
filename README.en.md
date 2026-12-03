@@ -2,12 +2,13 @@
 
 English | [日本語](README.md)
 
-The VRChat side of the Rust Unity tooling: what an avatar bundle means beyond the Unity formats.
+The VRChat side of the Rust Unity tooling. It reads an avatar bundle past the Unity formats and
+works with the humanoid rig, then builds, inspects and unpacks `.unitypackage` files.
 
-Depends on the core workspace `/Volumes/D/work/unity-rs` **by path** (`unity-io`, `unity-model`,
+It depends on the core workspace `/Volumes/D/work/unity-rs` **by path** (`unity-io`, `unity-model`,
 `unity-yaml`, `unity-yaml-bridge`, `unity-package`). Parsing, the typed model, Unity text assets
-and version retargeting stay there; this repository only holds the avatar/rig and
-`.unitypackage` assembly pipeline.
+and version retargeting live there. This repository holds only the avatar and rig handling, plus
+the pipeline that assembles a `.unitypackage`.
 
 ```
 crates/unity-rig/       humanoid + skeleton binding (deps: unity-model, unity-io)
@@ -36,13 +37,13 @@ crates/vrchat-cli/      the `vrchat` binary
 | command | what it does |
 |---|---|
 | `vrchat avatar <bundle> [--json]` | humanoid bones resolved to rig nodes by bone name, TOS paths resolved |
-| `vrchat package <bundle> [--out F.unitypackage] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON] [--json]` | export the bundle as a `.unitypackage`; `--assets-dir` also writes the project tree (`Assets/...` + `.meta`) |
+| `vrchat package <bundle> [--out F.unitypackage] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON] [--json]` | export the bundle as a `.unitypackage`; `--assets-dir` also writes a project tree (`Assets/...` + `.meta`) |
 | `vrchat package-read <file> [--json]` | entries (guid, pathname, importer, size) and structural problems |
 | `vrchat package-unpack <file> --out DIR [--json]` | writes `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
 
-Input is always a UnityFS bundle (`.vrca .unity3d .bundle .bytes .ab`), or `-` for stdin; the global
-`--as bundle|package|json` says what a `-` input is when it cannot be sniffed. Unity project text
-assets are the core `unity` tool's business.
+Input is always a UnityFS bundle (`.vrca .unity3d .bundle .bytes .ab`), or `-` for stdin. The
+global `--as bundle|package|json` names the format when a `-` input cannot be sniffed. Unity
+project text assets belong to the core `unity` tool.
 
 ## Output contract
 
@@ -53,9 +54,9 @@ reports of what was written, progress, warnings, log lines, `--help`/`--version`
 error. So without `--json` a command that only reports leaves stdout empty, and a command that
 writes a file leaves stdout empty unless `--out -`.
 
-For an AI caller: stdout is data only (JSON with `--json`, file bytes with `--out -`); read
-stderr for everything a human reads; on failure stdout is `{"error":"please read stderr"}` and
-stderr holds the error object.
+For an AI caller, stdout is data only: JSON with `--json`, file bytes with `--out -`. Read stderr
+for everything a human reads. On failure, stdout is `{"error":"please read stderr"}` and stderr
+holds the error object.
 
 `--json` is global: `vrchat --json <sub> …` and `vrchat <sub> … --json` are the same command.
 The document is buffered and written once, after all fallible work, so a failure never leaves a
@@ -115,6 +116,6 @@ cargo fmt --check
 ## Why the split
 
 The core workspace stays a general Rust Unity library (bundle and text assets, typed model, scene
-graph, format conversion). VRChat-specific knowledge — humanoid slots, avatar bundles, the
-`.unitypackage` prefab/material/texture wiring this pipeline produces — lives here, so the core
-does not grow VRChat assumptions and this side can change without touching the format layer.
+graph, format conversion). VRChat-specific knowledge lives here: humanoid slots, avatar bundles,
+and the `.unitypackage` prefab/material/texture wiring this pipeline produces. That keeps VRChat
+assumptions out of the core, and lets this side change without touching the format layer.
