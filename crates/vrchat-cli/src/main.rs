@@ -1,5 +1,5 @@
 //! `vrchat`: the VRChat side of the Unity tooling — humanoid rig inspection and
-//! `.unitypackage` export from an avatar bundle.
+//! `.unitypackage` restore from an avatar bundle.
 //!
 //! The input of every subcommand is a UnityFS bundle (`.vrca .unity3d .bundle .bytes .ab`);
 //! Unity project text assets are the core `unity` tool's business. A file argument may be `-`
@@ -27,9 +27,11 @@ mod input;
 mod output;
 
 use clap::{CommandFactory, FromArgMatches};
-use cli::{Cli, Cmd, Out};
+use cli::Out;
+use cli::{Cli, Cmd};
 use error::{Error, Kind, Result};
-use input::{Format, Source, Stdin};
+use input::Source;
+use input::{Format, Stdin};
 use output::Payload;
 use std::ffi::OsString;
 use std::io::Write;
@@ -108,7 +110,7 @@ async fn run(cli: &Cli) -> Result<Payload> {
             })
             .await
         }
-        Cmd::Recover {
+        Cmd::Restore {
             bundle,
             out,
             assets_dir,
@@ -119,14 +121,14 @@ async fn run(cli: &Cli) -> Result<Payload> {
             // always writes a project tree too, so the package never goes to stdout.
             if out.as_ref() == Some(&Out::Stdout) {
                 return Err(Error::usage(
-                    "--out - puts the .unitypackage on stdout, which `recover` never does",
+                    "--out - puts the .unitypackage on stdout, which `restore` never does",
                     "pass --out <file>, or use `vrchat package --out -`",
                 ));
             }
             let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin).await?;
             let shader_map = map(shader_map.as_deref(), forced, "the shader map", &stdin).await?;
             let script_map = map(script_map.as_deref(), forced, "the script map", &stdin).await?;
-            cmd::recover::run(&cmd::recover::Args {
+            cmd::restore::run(&cmd::restore::Args {
                 bundle: &bundle,
                 out: out.as_ref(),
                 assets_dir: assets_dir.as_deref(),

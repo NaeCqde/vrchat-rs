@@ -9,8 +9,8 @@ name: release
 # fixed, so macOS keeps the permissions it gave a program across updates: the identifier is `quest.nae.<program>`. Windows and
 # Linux are not signed.
 #
-# The crates of `unity-rs` are path dependencies of this repository (`../../../unity-rs/crates/...`), so the repository is not built
-# alone: every job checks both out side by side, and runs cargo in `vrchat-rs/`.
+# The crates of `unity-rs` are git dependencies (`git = "https://github.com/NaeCqde/unity-rs", branch = "main"`): cargo
+# fetches the revision recorded in `Cargo.lock` itself, so this repository is built on its own.
 on:
     push:
         paths-ignore:
@@ -70,11 +70,6 @@ jobs:
             - uses: actions/checkout@v4
               with:
                   path: vrchat-rs
-            - uses: actions/checkout@v4
-              with:
-                  repository: NaeCqde/unity-rs
-                  path: unity-rs
-                  persist-credentials: false
             - uses: dtolnay/rust-toolchain@stable
             - uses: Swatinem/rust-cache@v2
               with:

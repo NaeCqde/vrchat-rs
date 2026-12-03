@@ -1381,24 +1381,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
-name = "unity-export"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "png",
- "serde_json",
- "tokio",
- "unity-io",
- "unity-model",
- "unity-package",
- "unity-textures",
- "unity-yaml",
- "unity-yaml-bridge",
-]
-
-[[package]]
 name = "unity-io"
 version = "0.1.0"
+source = "git+https://github.com/NaeCqde/unity-rs?branch=main#d5ab369376305d9ce366a6ff5264c9ce5d21f774"
 dependencies = [
  "anyhow",
  "lz4_flex",
@@ -1410,6 +1395,7 @@ dependencies = [
 [[package]]
 name = "unity-model"
 version = "0.1.0"
+source = "git+https://github.com/NaeCqde/unity-rs?branch=main#d5ab369376305d9ce366a6ff5264c9ce5d21f774"
 dependencies = [
  "anyhow",
  "png",
@@ -1421,6 +1407,7 @@ dependencies = [
 [[package]]
 name = "unity-package"
 version = "0.1.0"
+source = "git+https://github.com/NaeCqde/unity-rs?branch=main#d5ab369376305d9ce366a6ff5264c9ce5d21f774"
 dependencies = [
  "anyhow",
  "flate2",
@@ -1428,8 +1415,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "unity-restore"
+version = "0.1.0"
+source = "git+https://github.com/NaeCqde/unity-rs?branch=main#d5ab369376305d9ce366a6ff5264c9ce5d21f774"
+dependencies = [
+ "anyhow",
+ "serde_json",
+ "tokio",
+ "unity-io",
+ "unity-model",
+ "unity-package",
+ "unity-textures",
+ "unity-yaml",
+ "unity-yaml-bridge",
+]
+
+[[package]]
 name = "unity-rig"
 version = "0.1.0"
+source = "git+https://github.com/NaeCqde/unity-rs?branch=main#d5ab369376305d9ce366a6ff5264c9ce5d21f774"
 dependencies = [
  "unity-io",
  "unity-model",
@@ -1438,6 +1442,7 @@ dependencies = [
 [[package]]
 name = "unity-textures"
 version = "0.1.0"
+source = "git+https://github.com/NaeCqde/unity-rs?branch=main#d5ab369376305d9ce366a6ff5264c9ce5d21f774"
 dependencies = [
  "anyhow",
  "texture2ddecoder",
@@ -1446,6 +1451,7 @@ dependencies = [
 [[package]]
 name = "unity-yaml"
 version = "0.1.0"
+source = "git+https://github.com/NaeCqde/unity-rs?branch=main#d5ab369376305d9ce366a6ff5264c9ce5d21f774"
 dependencies = [
  "anyhow",
 ]
@@ -1453,6 +1459,7 @@ dependencies = [
 [[package]]
 name = "unity-yaml-bridge"
 version = "0.1.0"
+source = "git+https://github.com/NaeCqde/unity-rs?branch=main#d5ab369376305d9ce366a6ff5264c9ce5d21f774"
 dependencies = [
  "anyhow",
  "unity-io",
@@ -1523,11 +1530,20 @@ dependencies = [
  "clap",
  "serde_json",
  "tokio",
- "unity-export",
  "unity-io",
  "unity-model",
  "unity-package",
  "unity-rig",
+ "vrchat-restore",
+]
+
+[[package]]
+name = "vrchat-restore"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "unity-io",
+ "unity-restore",
 ]
 
 [[package]]

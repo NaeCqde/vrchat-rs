@@ -70,10 +70,10 @@ pub enum Cmd {
         #[arg(long)]
         script_map: Option<PathBuf>,
     },
-    /// Recover the avatar in one step: write `<name>.unitypackage` and `<name>/` beside the
+    /// Restore the avatar in one step: write `<name>.unitypackage` and `<name>/` beside the
     /// working directory, using the shipped shader and script tables, and list the names
     /// a Unity project will still show as missing.
-    Recover {
+    Restore {
         /// The bundle (`-` = stdin).
         bundle: PathBuf,
         /// The `.unitypackage` to write (default: `<bundle name>.unitypackage`).
@@ -110,7 +110,7 @@ impl Cmd {
         match self {
             Cmd::Avatar { .. } => "avatar",
             Cmd::Package { .. } => "package",
-            Cmd::Recover { .. } => "recover",
+            Cmd::Restore { .. } => "restore",
             Cmd::PackageRead { .. } => "package-read",
             Cmd::PackageUnpack { .. } => "package-unpack",
         }

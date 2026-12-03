@@ -3,14 +3,15 @@
 use crate::cli::Out;
 use crate::error::{Classify, Error, Kind, Result};
 use crate::input::Source;
-use crate::output::{human_size, Lines, Payload};
+use crate::output::human_size;
+use crate::output::{Lines, Payload};
 use anyhow::Context;
 use serde_json::{json, Value};
 use std::path::Path;
-use unity_export::{Options, RefMap};
 use unity_io::sha256::sha256_hex;
 use unity_io::Bundle;
 use unity_package::Package;
+use vrchat_restore::{Options, RefMap};
 
 /// Arguments of `vrchat package`.
 pub struct Args<'a> {
@@ -60,11 +61,11 @@ pub async fn run(a: &Args<'_>) -> Result<Payload> {
         .with_context(|| format!("parsing bundle {}", a.bundle.label()))
         .input()?;
     let name = bundle_name(a.bundle);
-    // The tables shipped with the crate: a bundle names its shaders and scripts, and these
-    // are the GUIDs those names have in a Unity project. A map given on the command line
-    // is layered over them.
-    let mut shaders = RefMap::bundled_shaders()?;
-    let mut scripts = RefMap::bundled_scripts()?;
+    // The tables `vrchat-restore` builds: `unity-restore`'s own, with VRChat's rows (the SDK's
+    // scripts and the `VRChat/*` shaders) merged over them. A map given on the command line is
+    // layered over those.
+    let mut shaders = vrchat_restore::shaders()?;
+    let mut scripts = vrchat_restore::scripts()?;
     if let Some(m) = a.shader_map {
         shaders.extend(ref_map(m, SHADER_FILE_ID)?);
     }
@@ -72,7 +73,7 @@ pub async fn run(a: &Args<'_>) -> Result<Payload> {
         scripts.extend(ref_map(m, SCRIPT_FILE_ID)?);
     }
     let opts = Options { shaders, scripts };
-    let exported = unity_export::export(&bundle, &name, &opts).input()?;
+    let exported = vrchat_restore::export(&bundle, &name, &opts).input()?;
     let bytes = exported.package.to_bytes().write()?;
     let path = match a.out {
         Out::File(p) => {
