@@ -1,17 +1,23 @@
 //! `vrchat package`, `vrchat package-read` and `vrchat package-unpack`: `.unitypackage` I/O.
 
+#[cfg(feature = "extract")]
 use crate::cli::Out;
 use crate::error::{Classify, Error, Kind, Result};
 use crate::input::Source;
-use crate::output::{human_size, Lines, Payload};
+use crate::output::{Lines, Payload};
+#[cfg(feature = "extract")]
+use crate::output::human_size;
 use anyhow::Context;
 use serde_json::{json, Value};
 use std::path::Path;
-use unity_export::{Options, RefMap};
+#[cfg(feature = "extract")]
+use unity_extract::{Options, RefMap};
 use unity_io::sha256::sha256_hex;
+#[cfg(feature = "extract")]
 use unity_io::Bundle;
 use unity_package::Package;
 
+#[cfg(feature = "extract")]
 /// Arguments of `vrchat package`.
 pub struct Args<'a> {
     pub bundle: &'a Source,
@@ -21,17 +27,21 @@ pub struct Args<'a> {
     pub script_map: Option<&'a Source>,
 }
 
+#[cfg(feature = "extract")]
 /// Fixed file id of a `.shader` main object.
 const SHADER_FILE_ID: i64 = 4_800_000;
+#[cfg(feature = "extract")]
 /// Fixed file id of a `.cs` (MonoScript) main object.
 const SCRIPT_FILE_ID: i64 = 11_500_000;
 
 /// File and byte count of a written project tree.
+#[cfg(feature = "extract")]
 struct ProjectStats {
     files: usize,
     bytes: u64,
 }
 
+#[cfg(feature = "extract")]
 /// The bundle name used for the asset paths inside the package.
 ///
 /// A bundle read from stdin has no file name, so it is called `bundle`.
@@ -44,6 +54,7 @@ fn bundle_name(src: &Source) -> String {
         .map_or_else(|| "bundle".to_owned(), |s| s.to_string_lossy().into_owned())
 }
 
+#[cfg(feature = "extract")]
 /// Read a reference map (`--shader-map`, `--script-map`).
 fn ref_map(src: &Source, file_id: i64) -> Result<RefMap> {
     let text = std::str::from_utf8(&src.bytes)
@@ -54,6 +65,7 @@ fn ref_map(src: &Source, file_id: i64) -> Result<RefMap> {
         .input()
 }
 
+#[cfg(feature = "extract")]
 /// Export a bundle as a `.unitypackage`.
 pub async fn run(a: &Args<'_>) -> Result<Payload> {
     let bundle = Bundle::from_bytes(&a.bundle.bytes)
@@ -72,7 +84,7 @@ pub async fn run(a: &Args<'_>) -> Result<Payload> {
         scripts.extend(ref_map(m, SCRIPT_FILE_ID)?);
     }
     let opts = Options { shaders, scripts };
-    let exported = unity_export::export(&bundle, &name, &opts).input()?;
+    let exported = unity_extract::export(&bundle, &name, &opts).input()?;
     let bytes = exported.package.to_bytes().write()?;
     let path = match a.out {
         Out::File(p) => {
@@ -136,6 +148,7 @@ pub async fn run(a: &Args<'_>) -> Result<Payload> {
 }
 
 /// Write the project tree (`<dir>/Assets/...` with `.meta` files) of a package.
+#[cfg(feature = "extract")]
 async fn write_assets_dir(pkg: &Package, dir: &Path) -> Result<ProjectStats> {
     let mut stats = ProjectStats { files: 0, bytes: 0 };
     for (_, e) in pkg.entries() {

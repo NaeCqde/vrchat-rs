@@ -50,6 +50,7 @@ fn scratch(tag: &str) -> PathBuf {
 ///
 /// Building it is also the `package` case of
 /// [`every_subcommand_keeps_stdout_empty_without_json`], so its own stdout is checked here.
+#[cfg(feature = "extract")]
 fn package_file() -> &'static Path {
     static PKG: OnceLock<PathBuf> = OnceLock::new();
     PKG.get_or_init(|| {
@@ -71,6 +72,7 @@ fn package_file() -> &'static Path {
 
 /// Every subcommand prints its human text on stderr and leaves stdout empty.
 #[test]
+#[cfg(feature = "extract")]
 fn every_subcommand_keeps_stdout_empty_without_json() {
     if !sample() {
         return;
@@ -131,6 +133,7 @@ fn the_json_document_is_the_only_thing_on_stdout() {
 
 /// `--out -` is the one case where a human-mode run owns stdout: with the file itself.
 #[test]
+#[cfg(feature = "extract")]
 fn out_dash_puts_the_file_bytes_on_stdout() {
     if !sample() {
         return;
@@ -236,6 +239,7 @@ fn the_log_level_never_reaches_stdout() {
 
 /// No run puts a log-shaped or report-shaped line on stdout.
 #[test]
+#[cfg(feature = "extract")]
 fn stdout_never_holds_a_log_shaped_line() {
     if !sample() {
         return;

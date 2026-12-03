@@ -9,23 +9,32 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 | クレート | 種別 | 内容 |
 |---|---|---|
 | `crates/vrchat-cli` | バイナリ `vrchat` | `avatar`、`package`、`recover`、`package-read`、`package-unpack` |
-| `crates/unity-rig` | ライブラリ | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
-| `crates/unity-export` | ライブラリ | バンドルを `.unitypackage` に書き出す |
 | `crates/vrchat-api` | ライブラリ | VRChat REST API を叩く HTTP クライアントの土台 |
 
 `vrchat-api` はまだコマンドを持ちません。`vrchat` のサブコマンドは上の 5 つだけです。
+
+Unity 一般のクレートは `unity-rs` にあります。このリポジトリが使うのは次の 2 つです。
+
+| クレート | 内容 |
+|---|---|
+| `unity-rs` の `crates/unity-rig` | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
+| `unity-rs` の `crates/unity-extract` | バンドルを `.unitypackage` に書き出す (旧 `unity-export`) |
+
+`vrchat` は `unity-extract` を feature `extract` で読みます。この feature は既定で有効なので、
+`cargo build` でも `package` と `recover` が入ります。`--no-default-features` でビルドすると、
+書き出しのコマンドとその依存がまるごと外れます。
 
 ## 依存
 
 `unity-rs` のクレートにはパスで依存します。
 
 - `unity-io`、`unity-model`、`unity-package`、`unity-textures`、`unity-yaml`、`unity-yaml-bridge`
+- `unity-rig`、`unity-extract` (feature `extract` のときだけ後者)
 
 外部クレートは次のとおりです。
 
 - `anyhow` 1.0、`clap` 4.6 (derive)、`serde` 1.0、`serde_json` 1.0
 - `reqwest` 0.12 (rustls、http2)、`tokio` 1.54 — `vrchat-api` の HTTP と待機、CLI のファイル入出力
-- `png` 0.18 — `unity-export` のテスト用 (dev-dependency)
 
 ## コマンド
 
@@ -109,13 +118,13 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 
 ## ライブラリ
 
-### unity-rig
+### unity-rig (`unity-rs`)
 
-`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` は `HumanoidBinding { human_name, bone_name, node }` を返します。同じ名前のノードが複数あるときは、`m_HumanDescription.m_Skeleton` の親名が一致するノードを選びます。`resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` は `SkeletonBinding { hash, path, node }` を返し、`m_TOS` のパスをアニメーションパスで引きます。
+`unity-rs` の `crates/unity-rig` にあります。`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` は `HumanoidBinding { human_name, bone_name, node }` を返します。同じ名前のノードが複数あるときは、`m_HumanDescription.m_Skeleton` の親名が一致するノードを選びます。`resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` は `SkeletonBinding { hash, path, node }` を返し、`m_TOS` のパスをアニメーションパスで引きます。
 
-### unity-export
+### unity-extract (`unity-rs`, 旧 `unity-export`)
 
-`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` が 1 回の書き出しの入口です。`Options` はシェーダとスクリプトの対応表 (`RefMap`) を持ちます。`Exported` は `package` (`Package::write` にそのまま渡せる) と `report` を持ちます。
+`unity-rs` の `crates/unity-extract` にあります。`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` が 1 回の書き出しの入口です。`Options` はシェーダとスクリプトの対応表 (`RefMap`) を持ちます。`Exported` は `package` (`Package::write` にそのまま渡せる) と `report` を持ちます。
 
 ### vrchat-api
 
