@@ -54,7 +54,6 @@ pub type Notifier = dyn Fn(&str) + Send + Sync + 'static;
 /// ```
 pub struct Client {
     base_url: String,
-    authority: String,
     user_agent: String,
     agent: ureq::Agent,
     cookie: Mutex<Option<String>>,
@@ -362,8 +361,9 @@ impl Client {
             .header("User-Agent", self.user_agent.as_str())
             .header("Accept", "application/json");
         // The cookie and the SDK headers are credentials: they go to the API only, never to
-        // another host a full URL points at (an upload target, say).
-        let ours = authority_of(url).is_some_and(|a| a.eq_ignore_ascii_case(&self.authority));
+        // another origin a full URL points at (an upload target, say), and never over a
+        // downgraded scheme.
+        let ours = same_origin(url, &self.base_url);
         if ours {
             for (name, value) in self.sdk_headers.iter().chain(extra) {
                 builder = builder.header(name.as_str(), value.as_str());
@@ -521,9 +521,12 @@ impl ClientBuilder {
     #[must_use]
     pub fn build(self) -> Client {
         let base_url = self.base_url.trim_end_matches('/').to_string();
-        let authority = authority_of(&base_url).unwrap_or_default().to_string();
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
+            // Redirects are not followed: the SDK headers travel with the request, and ureq
+            // only strips `Authorization` and `Cookie` from a redirect, so following one to
+            // another host would leak them. A 3xx is an `Error::Api` like any other status.
+            .max_redirects(0)
             .timeout_connect(self.connect_timeout)
             .timeout_send_body(self.read_timeout)
             .timeout_recv_body(self.read_timeout)
@@ -531,7 +534,6 @@ impl ClientBuilder {
             .into();
         Client {
             base_url,
-            authority,
             user_agent: self.user_agent,
             agent,
             cookie: Mutex::new(self.cookie.filter(|c| !c.is_empty())),
@@ -713,11 +715,25 @@ impl Response {
     }
 }
 
-/// The host (with its port) of an absolute URL.
-fn authority_of(url: &str) -> Option<&str> {
-    let rest = url.split_once("://")?.1;
+/// The scheme and the authority (host with its port) of an absolute URL.
+fn origin_of(url: &str) -> Option<(&str, &str)> {
+    let (scheme, rest) = url.split_once("://")?;
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    Some(&rest[..end])
+    Some((scheme, &rest[..end]))
+}
+
+/// Whether `url` is on the same origin (scheme and authority) as `base`.
+///
+/// Credentials (the cookie and the SDK headers) are only sent when this is true, so neither
+/// another host nor a downgrade from `https` to `http` gets them.
+fn same_origin(url: &str, base: &str) -> bool {
+    match (origin_of(url), origin_of(base)) {
+        (Some((url_scheme, url_authority)), Some((base_scheme, base_authority))) => {
+            url_scheme.eq_ignore_ascii_case(base_scheme)
+                && url_authority.eq_ignore_ascii_case(base_authority)
+        }
+        _ => false,
+    }
 }
 
 /// The URL with the query appended (`base` may already have a `?`).
@@ -769,16 +785,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_host_of_a_url_is_its_authority() {
-        assert_eq!(
-            authority_of("https://api.vrchat.cloud/api/1/users/me"),
-            Some("api.vrchat.cloud")
+    fn only_the_origin_of_the_api_gets_the_credentials() {
+        assert!(same_origin(
+            "https://api.vrchat.cloud/api/1/users/me",
+            "https://api.vrchat.cloud/api/1"
+        ));
+        assert!(same_origin(
+            "https://API.VRCHAT.CLOUD/x",
+            "https://api.vrchat.cloud/api/1"
+        ));
+        assert!(
+            !same_origin(
+                "http://api.vrchat.cloud/x",
+                "https://api.vrchat.cloud/api/1"
+            ),
+            "a downgrade to http must not get the session"
         );
-        assert_eq!(
-            authority_of("http://127.0.0.1:8123/x?y=1"),
-            Some("127.0.0.1:8123")
-        );
-        assert_eq!(authority_of("/users/me"), None);
+        assert!(!same_origin(
+            "https://api.vrchat.cloud.evil.test/x",
+            "https://api.vrchat.cloud/api/1"
+        ));
+        assert!(!same_origin(
+            "https://api.vrchat.cloud:443/x",
+            "https://api.vrchat.cloud/api/1"
+        ));
+        assert!(!same_origin("/users/me", "https://api.vrchat.cloud/api/1"));
     }
 
     #[test]

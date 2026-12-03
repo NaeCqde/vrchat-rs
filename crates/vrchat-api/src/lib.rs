@@ -34,6 +34,10 @@
 //! * Every wait goes through [`Clock`], which a test replaces with one that moves without
 //!   waiting.
 //!
+//! The cookie and the SDK headers are only sent to the origin of the base URL (the same
+//! scheme, host and port), and redirects are not followed, so they cannot leak to another
+//! host.
+//!
 //! See `README.md` of the crate for the defaults and how to change them.
 
 mod client;

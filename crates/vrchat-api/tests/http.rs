@@ -600,6 +600,30 @@ fn the_sdk_headers_and_the_cookie_stay_with_the_api() {
 }
 
 #[test]
+fn a_redirect_is_not_followed_so_credentials_stay_with_the_api() {
+    let clock = FakeClock::new();
+    let server = Server::start(Arc::clone(&clock));
+    let elsewhere = Server::start(Arc::clone(&clock));
+    server.reply(Reply::new(302).header("Location", format!("{}/elsewhere", elsewhere.base_url())));
+    let client = Client::builder()
+        .base_url(server.base_url())
+        .cookie("auth=secret")
+        .sdk_header("X-Client-Version", "1.0")
+        .quiet()
+        .clock(Arc::clone(&clock))
+        .build();
+
+    let error = client.get("/redirect").send().unwrap_err();
+
+    assert_eq!(error.status(), Some(302));
+    assert_eq!(server.hits().len(), 1);
+    assert!(
+        elsewhere.hits().is_empty(),
+        "the redirect target must not be reached, or it would get the credentials"
+    );
+}
+
+#[test]
 fn the_defaults_are_the_ones_documented() {
     let policy = RetryPolicy::default();
     assert_eq!(policy.max_attempts, 3);
