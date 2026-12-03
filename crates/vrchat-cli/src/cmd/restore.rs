@@ -112,7 +112,7 @@ pub async fn run(a: &Args<'_>) -> Result<Payload> {
 
     let mut lines = Lines::new();
     lines.add(format_args!(
-        "restoreed {}: open {} as a project folder, or drop the .unitypackage into Unity",
+        "restored {}: open {} as a project folder, or drop the .unitypackage into Unity",
         stem(a.bundle),
         dir.display()
     ));
