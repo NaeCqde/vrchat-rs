@@ -36,7 +36,7 @@ SDK を入れた Unity でコンポーネントを付けて測った（「Unity 
   **アセンブリの GUID は 3.8.2 と 3.10.6 で 12 本すべて一致**し、`fileID` も一致した
   （バージョン間で安定していることの実測）。
 
-## 表の中身（22 件、すべて実測）
+## 表の中身（DLL の 22 件はすべて実測、`.cs` の 55 件は回 2026-12-05 に追加）
 
 | クラス | アセンブリ | アセンブリ GUID | fileID | 実測元の例 |
 |---|---|---|---|---|
@@ -81,7 +81,6 @@ VRCSDK3A                      67cc4cb7839cd3741b63733d5adf0442
 ```
 
 ## Unity で測った 13 クラス（2026-12-03）
-
 DLL 内のスクリプトの `fileID` は `pathname` からは読めず、Unity がクラス名から決める値。
 SDK・コミュニティ 83 パッケージの `.unity` / `.prefab` / `.asset` に `m_Script` として
 現れなかったクラス（実行時にアニメーション側から生成されるもの）は、**SDK を入れた
@@ -118,7 +117,24 @@ Unity でそのコンポーネントを実際に付け、Unity が書いた YAML
     （表の値は従来どおり実アセットの `m_Script` から）。
 - **測れなかった型: 0 件**（13 件すべて測定済み）。
 
-## 入っていないもの（＝実測できなかった）
+## パッケージ同梱のスクリプト 55 件（2026-12-05）
+
+BOOTH で買ったアセットの `.unitypackage` に入っていた**コンパイル前の `.cs`** から採った 55 件。
+DLL ではなく個別の `.cs` なので、`fileID` は Unity が `.cs` に振る固定値 **11500000**で、
+GUID はパッケージの `<guid>/asset.meta` の `guid:` をそのまま使った（導出なし）。
+
+- 名前は「`namespace` 宣言 + `class` 宣言」から組み立てた。`namespace` の無い型はクラス名のみ。
+- 表の 1〜22 行目（DLL の実測値）とは**キーが重ならない**ことを確認済み。重なった場合に
+  DLL の行を `.cs` の行で上書きしないよう、追加は `setdefault`（既存優先）で行った。
+- この 55 件は**検証バンドルの未解決スクリプトを狙って入れたものではない**。
+  `SioPCFT-baseline.vrca` の未解決スクリプトは、この追加の前から 0 件。
+  買ったアセットを `vrchat recover` するときの取りこぼしを減らすための先回り。
+
+出典: 手元の `/Volumes/D/assets/booth`（60 個の `.unitypackage`、4.1GB）。
+`tar -xzf` で展開し、`<guid>/pathname` が `.cs` で終わるものについて
+`<guid>/asset`（＝ソース本体）と `<guid>/asset.meta`（＝`guid:`）を読んだだけ。
+
+## 入れていないもの（＝実測できなかった）
 
 `SioPCFT-baseline.vrca` の未解決 22 クラスは 22 件すべてこの表に入っている。
 一般には、SDK にインスタンスが無く Unity で付けることもできない型（`ScriptableObject` を
@@ -193,6 +209,7 @@ grep -rh 'm_Script: {fileID' base avatars | sort | uniq -c   # 出てくる (gui
 | Poiyomi 9.3（`.poiyomi/Old Versions/9.3/*.shader`） | 7 | https://github.com/poiyomi/PoiyomiToonShader （同上。10.0 とは別 GUID なので別名で載せている） |
 | Poiyomi の同梱物（`.poiyomi/Old Versions/Extras/*` 2 件、`.poiyomi/Extras/Poiyomi Fake Shadow`、`Hidden/Poi/*` 3 件） | 6 | https://github.com/poiyomi/PoiyomiToonShader |
 | VRChat SDK 同梱のプラグイン（`FX/MirrorReflection`、`Video/RealtimeEmissiveGamma`） | 2 | https://github.com/vrchat/packages/releases/download/3.10.6/com.vrchat.base-3.10.6.zip |
+| BOOTH で買ったアセットの `.unitypackage` | 5 | `/Volumes/D/assets/booth` の 60 パッケージを `tar -xzf` で展開し、`<guid>/pathname` が `.shader` のものについて `<guid>/asset` 先頭の `Shader "<name>"` と `<guid>/asset.meta` の `guid:` を突き合わせた（2026-12-05）。内訳: `RedNightWorks/NadeShadow`、`RedNightWorks/NadeSphere`、`SuperNekoya/OpenLitRKS`、Poiyomi のロック済み `Hidden/Locked/.poiyomi/Poiyomi Toon World/<hash>`、`.../Poiyomi Toon Outline Early/<hash>` |
 
 - 組み込みシェーダは `guid` が `0000000000000000f000000000000000`（195 件）と
   `0000000000000000e000000000000000`（6 件: `GUI/Text Shader`, `Hidden/FrameDebuggerRenderTargetDisplay`,
@@ -210,8 +227,9 @@ grep -rh 'm_Script: {fileID' base avatars | sort | uniq -c   # 出てくる (gui
 
 ## 入れていないもの
 
-- `RedNightWorks/NadeShadow`, `SuperNekoya/OpenLitRKS`: 公開された `.meta` が無いため入れていない
-  （実バンドルの未解決シェーダは、この 2 件だけになった）。
+- `RedNightWorks/NadeShadow`, `SuperNekoya/OpenLitRKS`: 2026-12-03 時点では公開 `.meta` が無いため
+  入れていなかったが、**2026-12-05 に手元の BOOTH アセットの `.unitypackage` から GUID を採って追加した**
+  （`NadeSphere` と Poiyomi のロック済み 2 件も同じ回で入れた）。
 - `Universal Render Pipeline/Lit`: 測定に使ったプロジェクト（Built-in RP、VRChat SDK 無し）に
   入っていないため `Shader.Find` が `null` を返した。値は載せていない（未測定）。
 - 以前「未測定」としていた `VRChat/Mobile/Standard Lite` / `Toon Standard` /
@@ -227,6 +245,7 @@ grep -rh 'm_Script: {fileID' base avatars | sort | uniq -c   # 出てくる (gui
 |---|---|---|
 | 279 件（VRChat モバイル系と Poiyomi 9.3 を入れる前） | 11 | Poiyomi 9.3 / VRChat モバイル / スプライト / NadeShadow / OpenLitRKS |
 | **311 件（2026-12-03 の追加後）** | **2** | `RedNightWorks/NadeShadow`, `SuperNekoya/OpenLitRKS`（公開 `.meta` が無い 2 件） |
+| **316 件（2026-12-05 の BOOTH 追加後）** | **0** | — （`vrchat package` の出力が `unresolved: 0 missing shaders, 0 unresolved scripts`） |
 
 ## 再現手順
 
