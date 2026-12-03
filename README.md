@@ -135,7 +135,7 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 - 429 は `Retry-After` (既定で 5 秒の余裕を足す) か `rate_limit_wait` だけ待ち、`rate_limit_tries` 回まで待ち直します
 - 5xx と通信エラーは指数バックオフ (500 ms から 2 倍ずつ、上限 30 秒、ゆらぎあり) で `max_attempts` 回まで試します
 - 401 は `on_unauthorized` のフックを 1 リクエストにつき 1 回呼び、そのあと元のリクエストを送り直します。`Unauthorized::Caller` を選ぶとフックを呼ばず、呼び出し元に返します。同時に 401 になったリクエストはログインを 1 回だけ共有します
-- `on_unauthorized_hosts` でフックを呼ぶホストを限定できます
+- `on_unauthorized_for([...], hook)` でフックを呼ぶホストを限定できます
 - 待ちはすべて `Clock` を通すので、テストは実時間を待たずに待ち時間を測れます
 
 既定値は、`base_url` が `https://api.vrchat.cloud/api/1`、`User-Agent` が `vrchat-toolkit/<バージョン>`、接続のタイムアウトが 30 秒、読みのタイムアウトが 60 秒、リクエスト間隔は無効 (0) です。Cookie とヘッダはベース URL と同じ origin にだけ送り、リダイレクトは追いません。

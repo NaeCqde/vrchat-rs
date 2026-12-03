@@ -126,7 +126,7 @@ The client itself lives in `reqwest-toolkit`. A `Client` is one session (its coo
 - a 429 is waited out with `Retry-After` (plus a 5-second margin by default) or `rate_limit_wait`, up to `rate_limit_tries` waits
 - a 5xx or a communication error is retried with an exponential backoff (500 ms doubling, capped at 30 s, with jitter) up to `max_attempts` attempts
 - a 401 calls the `on_unauthorized` hook once per request, then sends the request again; `Unauthorized::Caller` leaves it to the caller instead, and requests answered 401 at the same time share one login
-- `on_unauthorized_hosts` limits the hook to the named hosts
+- `on_unauthorized_for([...], hook)` limits the hook to the named hosts
 - every wait goes through `Clock`, so a test measures the waits without waiting
 
 The defaults are `https://api.vrchat.cloud/api/1` for `base_url`, `vrchat-toolkit/<version>` for `User-Agent`, 30 s to connect, 60 s of read timeout and no request interval (0). The cookie and the headers are only sent to the origin of the base URL, and redirects are not followed.
