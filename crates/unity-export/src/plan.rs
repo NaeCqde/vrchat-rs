@@ -4,12 +4,17 @@
 use crate::names::{derive_guid, PathAllocator};
 use crate::prefab::{self, GAME_OBJECT, RECT_TRANSFORM, TRANSFORM};
 use crate::report::Rejected;
-use crate::texture;
+use crate::{audio, cubemap, texture};
 use std::collections::{BTreeMap, BTreeSet};
 use unity_io::class_ids::class_name;
 use unity_io::Val;
 use unity_model::{Object, Resolver};
-use unity_package::{Guid, TextureImport};
+use unity_package::{Guid, Meta, TextureImport};
+
+/// `AudioClip`: written as the audio file it streams.
+const AUDIO_CLIP: i32 = 83;
+/// `Cubemap`: its six faces are written as PNGs.
+const CUBEMAP: i32 = 89;
 
 /// What an asset holds.
 pub enum Kind {
@@ -26,6 +31,13 @@ pub enum Kind {
         png: Vec<u8>,
         /// The importer settings.
         import: Box<TextureImport>,
+    },
+    /// A file written as it is (an audio clip, a cubemap face, a note) with its own meta.
+    Bytes {
+        /// The file contents.
+        bytes: Vec<u8>,
+        /// Its `asset.meta`.
+        meta: Box<Meta>,
     },
 }
 
@@ -81,6 +93,13 @@ struct Native {
 
 const RUNTIME: &str = "bundle (runtime) form: Unity's editor-only fields are absent";
 
+/// Local file id of an `AudioClip` inside its `.ogg`/`.wav` file.
+const AUDIO_FILE_ID: i64 = 8_300_000;
+/// Local file id of a `RenderTexture` inside its `.renderTexture` file.
+const RENDER_TEXTURE_FILE_ID: i64 = 8_400_000;
+/// Note of a cubemap face: the asset Unity has to build by hand.
+const CUBEMAP_FACE: &str = "one face of a Cubemap (Unity cannot import a Cubemap from PNGs)";
+
 fn native(class_id: i32) -> Option<Native> {
     let (ext, main_id, note) = match class_id {
         21 => ("mat", 2_100_000, None),
@@ -92,6 +111,7 @@ fn native(class_id: i32) -> Option<Native> {
                 "clip data is in the streamed runtime form (m_Clip); editor curve lists are empty",
             ),
         ),
+        84 => ("renderTexture", RENDER_TEXTURE_FILE_ID, None),
         90 => ("asset", 9_000_000, None),
         91 => ("controller", 9_100_000, Some(RUNTIME)),
         319 => ("mask", 31_900_000, None),
@@ -104,7 +124,6 @@ fn skip_reason(class_id: i32) -> Option<&'static str> {
     Some(match class_id {
         48 => "compiled shader: not representable as .shader; referenced through --shader-map",
         115 => "MonoScript: scripts are referenced through --script-map, not exported",
-        83 => "AudioClip: streamed audio is not converted to a Unity asset",
         142 => "AssetBundle manifest: no Unity asset counterpart",
         _ => return None,
     })
@@ -228,8 +247,12 @@ impl Plan {
         base: &str,
         bundle_name: &str,
     ) {
+        if o.class_id() == CUBEMAP {
+            return self.add_cubemap(resolver, o, names, base, bundle_name);
+        }
         let id = o.path_id();
         let class = o.class_name();
+        let guid = derive_guid(bundle_name, &class, &id.to_string());
         let (kind, ext, class_id, note, local, ty) = if o.class_id() == 28 {
             match texture::build(resolver, o) {
                 Ok(t) => (
@@ -244,6 +267,21 @@ impl Plan {
                     3,
                 ),
                 Err(e) => return self.reject(o, format!("texture not exported: {e:#}")),
+            }
+        } else if o.class_id() == AUDIO_CLIP {
+            match audio::build(resolver, o) {
+                Ok(c) => (
+                    Kind::Bytes {
+                        bytes: c.bytes,
+                        meta: Box::new(audio::meta(&guid, &c.info)),
+                    },
+                    c.ext,
+                    AUDIO_CLIP,
+                    c.note,
+                    AUDIO_FILE_ID,
+                    3,
+                ),
+                Err(e) => return self.reject(o, format!("audio not extracted: {e:#}")),
             }
         } else if let Some(n) = native(o.class_id()) {
             (
@@ -284,12 +322,87 @@ impl Plan {
             class: class.clone(),
             class_id,
             ext,
-            guid: derive_guid(bundle_name, &class, &id.to_string()),
+            guid,
             pathname: names.alloc(&format!("{base}/{class}"), &name, id, ext),
             members: vec![(o.file_index, id)],
             note,
         };
         self.push(item, &[(o.file_index, id, local)], ty);
+    }
+
+    /// A `Cubemap` cannot be written as one asset: its six faces become PNGs (with a
+    /// `TextureImporter` meta) and a `.json` beside them, and the cubemap itself is
+    /// reported as rejected with the new reason.
+    fn add_cubemap(
+        &mut self,
+        resolver: &Resolver<'_>,
+        o: &Object<'_>,
+        names: &mut PathAllocator,
+        base: &str,
+        bundle_name: &str,
+    ) {
+        let id = o.path_id();
+        let name = o.name().unwrap_or_default();
+        let dir = format!("{base}/Cubemap");
+        let faces = match cubemap::build(resolver, o) {
+            Ok(f) => f,
+            Err(e) => return self.reject(o, format!("cubemap faces not written: {e:#}")),
+        };
+        let import = TextureImport {
+            srgb: faces.srgb,
+            mip_maps: false,
+            ..TextureImport::default()
+        };
+        let mut files = Vec::with_capacity(faces.pngs.len());
+        for (i, png) in faces.pngs.iter().enumerate() {
+            let face = cubemap::FACES[i];
+            let guid = derive_guid(bundle_name, "Cubemap", &format!("{id}/{face}"));
+            let pathname = names.alloc(&dir, &format!("{name}_{face}"), id, "png");
+            self.push(
+                Item {
+                    kind: Kind::Bytes {
+                        bytes: png.clone(),
+                        meta: Box::new(Meta::texture(&guid, &import)),
+                    },
+                    class: "Cubemap".into(),
+                    class_id: CUBEMAP,
+                    ext: "png",
+                    guid,
+                    pathname: pathname.clone(),
+                    members: Vec::new(),
+                    note: Some(CUBEMAP_FACE),
+                },
+                &[],
+                3,
+            );
+            files.push(pathname);
+        }
+        let json = cubemap::describe(o, &faces, &files);
+        let guid = derive_guid(bundle_name, "Cubemap", &format!("{id}/faces.json"));
+        let pathname = names.alloc(&dir, &name, id, "json");
+        self.push(
+            Item {
+                kind: Kind::Bytes {
+                    bytes: json.into_bytes(),
+                    meta: Box::new(cubemap::json_meta(&guid)),
+                },
+                class: "Cubemap".into(),
+                class_id: CUBEMAP,
+                ext: "json",
+                guid,
+                pathname: pathname.clone(),
+                members: Vec::new(),
+                note: Some("face order and size of a Cubemap"),
+            },
+            &[],
+            3,
+        );
+        self.reject(
+            o,
+            format!(
+                "Cubemap: 6 faces written as PNG in {dir}/, described by {pathname}; Unity cannot import a Cubemap from images, so the Cubemap asset has to be created again in Unity"
+            ),
+        );
     }
 
     /// A MonoBehaviour without a GameObject is a ScriptableObject asset.

@@ -54,6 +54,8 @@ fn every_entry_is_well_formed() {
                 _ if e.asset_bytes.is_none() => Importer::Default,
                 "prefab" => Importer::Prefab,
                 "png" => Importer::Texture,
+                "ogg" | "wav" | "mp3" | "aac" | "fsb" => Importer::Other("AudioImporter".into()),
+                "json" => Importer::Other("TextScriptImporter".into()),
                 _ => Importer::NativeFormat,
             };
             assert_eq!(e.meta.importer(), Some(want), "{}", e.pathname);
@@ -91,6 +93,14 @@ fn refs(n: &Node, out: &mut Vec<(i64, Option<String>)>) {
     }
 }
 
+/// Whether an asset file holds Unity YAML: a `.png`, an audio clip or a `.json` does not.
+fn is_yaml(pathname: &str) -> bool {
+    !matches!(
+        pathname.rsplit('.').next().unwrap_or(""),
+        "png" | "json" | "ogg" | "wav" | "mp3" | "aac" | "fsb" | "bin"
+    )
+}
+
 #[test]
 fn references_resolve_inside_the_package() {
     let Some((_, out)) = run(SAMPLE_B, "sample_b") else {
@@ -99,21 +109,13 @@ fn references_resolve_inside_the_package() {
     let pkg = &out.package;
     let mut targets: BTreeMap<String, BTreeSet<i64>> = BTreeMap::new();
     for (g, e) in pkg.entries() {
-        if let Some(b) = e
-            .asset_bytes
-            .as_ref()
-            .filter(|_| !e.pathname.ends_with(".png"))
-        {
+        if let Some(b) = e.asset_bytes.as_ref().filter(|_| is_yaml(&e.pathname)) {
             targets.insert(g.as_str().to_owned(), ids(std::str::from_utf8(b).unwrap()));
         }
     }
     let (mut local, mut cross) = (0, 0);
     for (g, e) in pkg.entries() {
-        let Some(b) = e
-            .asset_bytes
-            .as_ref()
-            .filter(|_| !e.pathname.ends_with(".png"))
-        else {
+        let Some(b) = e.asset_bytes.as_ref().filter(|_| is_yaml(&e.pathname)) else {
             continue;
         };
         for doc in unity_yaml::parse(std::str::from_utf8(b).unwrap()).unwrap() {
@@ -140,7 +142,12 @@ fn references_resolve_inside_the_package() {
                         if let Some(ids) = targets.get(&t) {
                             assert!(ids.contains(&id), "{}: {t} has no object {id}", e.pathname);
                         } else {
-                            assert_eq!(id, 2_800_000, "{}: texture main id", e.pathname);
+                            // A file reference: the main object of a texture or an audio clip.
+                            assert!(
+                                matches!(id, 2_800_000 | 8_300_000),
+                                "{}: {t} has no object {id}",
+                                e.pathname
+                            );
                         }
                     }
                 }
