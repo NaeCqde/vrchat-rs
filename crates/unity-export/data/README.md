@@ -189,6 +189,10 @@ grep -rh 'm_Script: {fileID' base avatars | sort | uniq -c   # 出てくる (gui
 | lilToon（`Assets/lilToon/Shader/*.shader`、65 件） | 65 | https://github.com/lilxyzw/lilToon （`Assets/lilToon/Shader/<file>.shader.meta` の `guid:` と `.shader` 先頭の `Shader "<name>"`） |
 | lilToon の別名 2 件（`lilToonMulti`, `lilToonFakeShadow`） | 2 | 同上。バンドルが報告した名前 `lilToonMulti` / `lilToonFakeShadow` は上記 65 件の `_lil/lilToonMulti` / `_lil/[Optional] lilToonFakeShadow` と同じファイル（`ltsmulti.shader` / `lts_fakeshadow.shader`）を指す別名 |
 | Poiyomi Toon 10.0（`_PoiyomiShaders/Shaders/10.0/Toon/*.shader`） | 11 | https://github.com/poiyomi/PoiyomiToonShader （`_PoiyomiShaders/Shaders/10.0/Toon/<file>.shader.meta` の `guid:` と `.shader` 先頭の `Shader "<name>"`） |
+| VRChat SDK 3.10.6 のモバイル系・スプライト・パノラマ（`VRChat/Mobile/*` 14 件、`VRChat/Sprites/*` 2 件、`VRChat/Panosphere`） | 17 | https://github.com/vrchat/packages/releases/download/3.10.6/com.vrchat.avatars-3.10.6.zip （`.shader.meta` の `guid:` と `.shader` 先頭の `Shader "<name>"` を突き合わせ） |
+| Poiyomi 9.3（`.poiyomi/Old Versions/9.3/*.shader`） | 7 | https://github.com/poiyomi/PoiyomiToonShader （同上。10.0 とは別 GUID なので別名で載せている） |
+| Poiyomi の同梱物（`.poiyomi/Old Versions/Extras/*` 2 件、`.poiyomi/Extras/Poiyomi Fake Shadow`、`Hidden/Poi/*` 3 件） | 6 | https://github.com/poiyomi/PoiyomiToonShader |
+| VRChat SDK 同梱のプラグイン（`FX/MirrorReflection`、`Video/RealtimeEmissiveGamma`） | 2 | https://github.com/vrchat/packages/releases/download/3.10.6/com.vrchat.base-3.10.6.zip |
 
 - 組み込みシェーダは `guid` が `0000000000000000f000000000000000`（195 件）と
   `0000000000000000e000000000000000`（6 件: `GUI/Text Shader`, `Hidden/FrameDebuggerRenderTargetDisplay`,
@@ -201,16 +205,28 @@ grep -rh 'm_Script: {fileID' base avatars | sort | uniq -c   # 出てくる (gui
   取り込まずに `.meta` の `guid` と、この実測で確定した `.shader` の `fileID` を使っている。
 - lilToon の `guid` はタグ `1.5.0`〜`2.4.1` と `ltsmulti.shader` の初回コミット
   `5d5db73483b929269a773d5da228076e1ffd312f`（2021-10-03）で同一だった。別名 2 件はこの同一性に基づく。
-- Poiyomi は 10.0 のみを入れた。9.3 は名前が `.poiyomi/Old Versions/9.3/Poiyomi Toon` で guid も別
-  （`9444ce77bf4418748b1e8591b9d97f85`）なので、同名衝突を避けるため入れていない。
+- Poiyomi は 10.0 と 9.3 の両方を入れた。9.3 は名前が `.poiyomi/Old Versions/9.3/Poiyomi Toon` で
+  guid も別（`9444ce77bf4418748b1e8591b9d97f85`）なので、同名衝突は起きない。
 
 ## 入れていないもの
 
 - `RedNightWorks/NadeShadow`, `SuperNekoya/OpenLitRKS`: 公開された `.meta` が無いため入れていない
-  （実バンドルの未解決シェーダ 11 件のうち、この 2 件が残る）。
-- `Universal Render Pipeline/Lit`, `VRChat/Mobile/Standard Lite`, `VRChat/Mobile/Toon Standard`,
-  `VRChat/Mobile/Toon Standard (Outline)`: 測定に使ったプロジェクト（Built-in RP、VRChat SDK 無し）に
+  （実バンドルの未解決シェーダは、この 2 件だけになった）。
+- `Universal Render Pipeline/Lit`: 測定に使ったプロジェクト（Built-in RP、VRChat SDK 無し）に
   入っていないため `Shader.Find` が `null` を返した。値は載せていない（未測定）。
+- 以前「未測定」としていた `VRChat/Mobile/Standard Lite` / `Toon Standard` /
+  `Toon Standard (Outline)` は、SDK 3.10.6 の zip の `.shader.meta` と `Shader "..."` 宣言の
+  突き合わせで確定したので入れた（2026-12-03）。
+
+## 検証（参照バンドルでの未解決シェーダ）
+
+`SioPCFT-baseline.vrca`（`/Volumes/D/work/meshprotect-captures/baseline-siopcft-20261201-1711/`）を
+`--shader-map` 付きで書き出したときの `unresolved.missingShader`:
+
+| 表 | 未解決シェーダ名 | 内訳 |
+|---|---|---|
+| 279 件（VRChat モバイル系と Poiyomi 9.3 を入れる前） | 11 | Poiyomi 9.3 / VRChat モバイル / スプライト / NadeShadow / OpenLitRKS |
+| **311 件（2026-12-03 の追加後）** | **2** | `RedNightWorks/NadeShadow`, `SuperNekoya/OpenLitRKS`（公開 `.meta` が無い 2 件） |
 
 ## 再現手順
 
