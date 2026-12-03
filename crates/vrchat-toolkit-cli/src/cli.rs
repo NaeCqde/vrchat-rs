@@ -70,6 +70,22 @@ pub enum Cmd {
         #[arg(long)]
         script_map: Option<PathBuf>,
     },
+    /// Collect the shader and script tables from a project folder (`Assets` or above), a
+    /// `.unitypackage` or a `.zip`, and write `shader-map.json` and `script-map.json`.
+    Map {
+        /// A project folder, a `.unitypackage` or a `.zip` (`-` = a package on stdin).
+        #[arg(required = true, num_args = 1..)]
+        inputs: Vec<PathBuf>,
+        /// Where to write the tables (default: the working directory).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Start from this shader map instead of the shipped table.
+        #[arg(long)]
+        shader_map: Option<PathBuf>,
+        /// Start from this script map instead of the shipped table.
+        #[arg(long)]
+        script_map: Option<PathBuf>,
+    },
     /// Restore the avatar in one step: write `<name>.unitypackage` and `<name>/` beside the
     /// working directory, using the shipped shader and script tables, and list the names
     /// a Unity project will still show as missing.
@@ -113,6 +129,7 @@ impl Cmd {
             Cmd::Restore { .. } => "restore",
             Cmd::PackageRead { .. } => "package-read",
             Cmd::PackageUnpack { .. } => "package-unpack",
+            Cmd::Map { .. } => "map",
         }
     }
 }

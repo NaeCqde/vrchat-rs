@@ -148,3 +148,51 @@ fn restore_refuses_a_package_on_stdout() {
     assert_eq!(out.status.code(), Some(2), "usage errors exit with 2");
     assert!(out.stdout.is_empty());
 }
+
+/// `map` scans a project folder and writes the two tables, starting from the shipped rows.
+#[test]
+fn map_collects_a_shader_and_a_script_from_a_project_folder() {
+    let dir = temp_dir("map-project");
+    let assets = dir.join("Assets");
+    std::fs::create_dir_all(&assets).expect("create Assets");
+    std::fs::write(assets.join("Toon.shader"), "Shader \"Test/Toon\" {\n}\n").expect("shader");
+    std::fs::write(
+        assets.join("Toon.shader.meta"),
+        "fileFormatVersion: 2\nguid: 0123456789abcdef0123456789abcdef\n",
+    )
+    .expect("shader meta");
+    std::fs::write(
+        assets.join("Extra.cs"),
+        "namespace Test {\n  public class Extra {}\n}\n",
+    )
+    .expect("script");
+    std::fs::write(
+        assets.join("Extra.cs.meta"),
+        "fileFormatVersion: 2\nguid: fedcba9876543210fedcba9876543210\n",
+    )
+    .expect("script meta");
+
+    let out = dir.join("tables");
+    let dir_text = dir.display().to_string();
+    let out_text = out.display().to_string();
+    let report = json_of(&["map", &dir_text, "--out", &out_text, "--json"]);
+    assert_eq!(report["inputs"][0]["kind"], "folder");
+    assert_eq!(report["inputs"][0]["shaders"], 1);
+    assert_eq!(report["inputs"][0]["scripts"], 1);
+    // The shipped rows stay, and the scanned ones come after them.
+    assert!(report["shaderMap"]["count"].as_u64().unwrap() > 1);
+    assert!(report["scriptMap"]["count"].as_u64().unwrap() > 1);
+
+    let shaders = std::fs::read_to_string(out.join("shader-map.json")).expect("shader map");
+    assert!(
+        shaders.contains(
+            "\"Test/Toon\": {\"guid\": \"0123456789abcdef0123456789abcdef\", \"fileID\": 4800000}"
+        ),
+        "the scanned shader names the project's guid: {shaders}"
+    );
+    let scripts = std::fs::read_to_string(out.join("script-map.json")).expect("script map");
+    assert!(
+        scripts.contains("\"Test.Extra\": {\"guid\": \"fedcba9876543210fedcba9876543210\", \"fileID\": 11500000}"),
+        "the scanned script names the project's guid: {scripts}"
+    );
+}

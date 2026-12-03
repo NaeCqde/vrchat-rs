@@ -1,4 +1,4 @@
-# vrchat-api
+# vrchat-toolkit-api
 
 VRChat の REST API(`https://api.vrchat.cloud/api/1`)を叩くための薄い層。ライブラリのみで、
 コマンドは持たない(`vrchat-toolkit` のサブコマンドは増やしていない)。
@@ -7,18 +7,18 @@ VRChat の REST API(`https://api.vrchat.cloud/api/1`)を叩くための薄い層
 `Clock`)は `reqwest-toolkit`(git 依存)にあり、この crate はそれを再エクスポートして
 VRChat の既定値を足すだけ:
 
-- `vrchat_api::builder()` が `base_url` を `https://api.vrchat.cloud/api/1`、`User-Agent` を
+- `vrchat_toolkit_api::builder()` が `base_url` を `https://api.vrchat.cloud/api/1`、`User-Agent` を
   `vrchat-toolkit/<crate version>` にした `ClientBuilder` を返す
-- `vrchat_api::Client::builder()` はベース URL の無い汎用のビルダー(完全な URL だけを送れる)
+- `vrchat_toolkit_api::Client::builder()` はベース URL の無い汎用のビルダー(完全な URL だけを送れる)
 
 ## 使い方
 
 ```rust
-use vrchat_api::Error;
+use vrchat_toolkit_api::Error;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Error> {
-    let mut client = vrchat_api::builder()
+    let mut client = vrchat_toolkit_api::builder()
         .user_agent("my-app/1.0")
         .cookie("auth=...")                                  // ログインで得た Cookie
         .header("X-Platform", "standalonewindows")
@@ -125,8 +125,8 @@ async fn main() -> Result<(), Error> {
 
 | 設定 | 既定 | 変え方 |
 | --- | --- | --- |
-| `base_url` | `https://api.vrchat.cloud/api/1`(`vrchat_api::builder()`) | `vrchat_api::builder().base_url(..)` / `ClientBuilder::base_url` |
-| `User-Agent` | `vrchat-toolkit/<crate version>`(`vrchat_api::builder()`)。`Client::builder()` は `reqwest-toolkit/<version>` | `ClientBuilder::user_agent(..)` |
+| `base_url` | `https://api.vrchat.cloud/api/1`(`vrchat_toolkit_api::builder()`) | `vrchat_toolkit_api::builder().base_url(..)` / `ClientBuilder::base_url` |
+| `User-Agent` | `vrchat-toolkit/<crate version>`(`vrchat_toolkit_api::builder()`)。`Client::builder()` は `reqwest-toolkit/<version>` | `ClientBuilder::user_agent(..)` |
 | Cookie | なし | `ClientBuilder::cookie(..)` / `client.set_cookie(..)` |
 | 共通ヘッダ | なし | `ClientBuilder::header(..)` / `client.set_header(..)` |
 | `RetryPolicy::max_attempts` | 3 | `client.retry_mut().max_attempts = ..` |
@@ -157,7 +157,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use vrchat_api::Clock;
+use vrchat_toolkit_api::Clock;
 
 struct FakeClock { base: Instant, elapsed: Mutex<Duration>, sleeps: Mutex<Vec<Duration>> }
 

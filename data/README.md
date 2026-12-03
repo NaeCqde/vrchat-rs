@@ -1,17 +1,17 @@
 # VRChat の対応表
 
-`vrchat-restore` が `include_str!` で読み、`unity-restore` の表に**重ねる**データです
+`vrchat-toolkit-restore` が `include_str!` で読み、`unity-asset-restore` の表に**重ねる**データです
 (同じ名前はこちらの値が勝ち、書いていない名前は `unity-asset` の `data/` のまま)。
 
 - `script-map.json` — VRChat SDK のスクリプト型と、BOOTH アセット同梱の `.cs` 型 → `{guid, fileID}`(37 件)
 - `shader-map.json` — `VRChat/Mobile/*` などのシェーダ名 → `{guid, fileID}`(17 件)
 
-形式は `unity-restore` の `RefMap::from_json`(`crates/unity-restore/src/maps.rs`)に合わせて
+形式は `unity-asset-restore` の `RefMap::from_json`(`crates/unity-asset-restore/src/maps.rs`)に合わせて
 `{"<名前>": {"guid": "<32 桁>", "fileID": <int>}}`。省略時の `fileID` はシェーダが 4800000、
 スクリプトが 11500000 ですが、この 2 つのファイルは**値を明示**しています(SDK のクラスは
 `MonoScript` ではなく DLL 内のクラス id なので 11500000 ではありません)。
 
-`vrchat-toolkit package` / `vrchat-toolkit restore` は `vrchat-restore::shaders()` と `scripts()` で
+`vrchat-toolkit package` / `vrchat-toolkit restore` は `vrchat-toolkit-restore::shaders()` と `scripts()` で
 この 2 つを重ねた表を既定で使います。`--shader-map` / `--script-map` を渡すと、その上にさらに重ねます。
 
 ---

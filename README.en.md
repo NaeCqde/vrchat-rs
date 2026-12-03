@@ -8,24 +8,24 @@ A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` fil
 
 | Crate | Kind | What it holds |
 |---|---|---|
-| `crates/vrchat-cli` | binary `vrchat-toolkit` | `avatar`, `package`, `restore`, `package-read`, `package-unpack` |
-| `crates/vrchat-restore` | library | `unity-restore`'s tables with VRChat's SDK scripts and `VRChat/*` shaders merged in |
-| `crates/vrchat-api` | library | `reqwest-toolkit` with VRChat's defaults (base URL and `User-Agent`) on top |
+| `crates/vrchat-toolkit-cli` | binary `vrchat-toolkit` | `avatar`, `package`, `restore`, `map`, `package-read`, `package-unpack` |
+| `crates/vrchat-toolkit-restore` | library | `unity-asset-restore`'s tables with VRChat's SDK scripts and `VRChat/*` shaders merged in |
+| `crates/vrchat-toolkit-api` | library | `reqwest-toolkit` with VRChat's defaults (base URL and `User-Agent`) on top |
 
-`vrchat-api` has no command yet; these five are the whole subcommand surface.
+`vrchat-toolkit-api` has no command yet; these five are the whole subcommand surface.
 
 ## Dependencies
 
 The `unity-asset` crates are git dependencies (`git = "https://github.com/NaeCqde/unity-asset"`, `branch = "main"`; the revision used is pinned in `Cargo.lock`):
 
-- `unity-io`, `unity-model`, `unity-package`, `unity-textures`, `unity-yaml`, `unity-yaml-bridge`
-- `unity-rig`, and `unity-restore` (with `features = ["export"]`)
+- `unity-asset-io`, `unity-asset-model`, `unity-asset-package`, `unity-textures`, `unity-yaml`, `unity-yaml-bridge`
+- `unity-asset-rig`, and `unity-asset-restore` (with `features = ["export"]`)
 
 External crates:
 
 - `anyhow` 1.0, `clap` 4.6 (derive), `serde` 1.0, `serde_json` 1.0
 - `reqwest-toolkit` (git) — the HTTP, the retries and the 429 waits
-- `tokio` 1.54 — the waits in `vrchat-api`, the file IO in the CLI
+- `tokio` 1.54 — the waits in `vrchat-toolkit-api`, the file IO in the CLI
 
 ## Commands
 
@@ -36,6 +36,7 @@ External crates:
 | `vrchat-toolkit avatar <bundle>` | resolves each avatar's humanoid bones and `m_TOS` |
 | `vrchat-toolkit package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | writes the `.unitypackage`; without `--out` it goes to stdout |
 | `vrchat-toolkit restore <bundle>` | runs `package` with the defaults and writes something Unity can open (`<name>.unitypackage` and `<name>/`), then lists the names it could not resolve |
+| `vrchat-toolkit map <INPUTS>... [--out DIR] [--shader-map JSON] [--script-map JSON]` | write the two tables, scanned from a project folder (`Assets` or above), a `.unitypackage` or a `.zip` (`-` reads a package from stdin) |
 | `vrchat-toolkit package-read <file>` | lists the entries and the structural problems of a package |
 | `vrchat-toolkit package-unpack <file> --out DIR` | extracts to `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
 
@@ -72,7 +73,7 @@ A bundle's type tree is the runtime layout: it lacks the editor header and `seri
 
 Every `PPtr` becomes `{fileID, guid, type}` towards the asset its target landed in. A reference that cannot be wired is kept in the report, never dropped silently.
 
-The shader and script tables used by default hold 316 shaders and 72 scripts (`unity-restore`'s tables with VRChat's rows merged in). Tables passed with `--shader-map` and `--script-map` are layered over them.
+The shader and script tables used by default hold 316 shaders and 72 scripts (`unity-asset-restore`'s tables with VRChat's rows merged in). Tables passed with `--shader-map` and `--script-map` are layered over them.
 
 `package --json` returns the report as one JSON document with the keys `bundleName`, `pathnameScheme`, `totals`, `classes`, `assets`, `references`, `rejected` and `unresolved`. `unresolved` holds `missingShader`, `unresolvedScript` and `droppedReference`.
 
@@ -109,17 +110,17 @@ A failure with `--json` writes one line `{"error":"please read stderr"}` on stdo
 
 ## Libraries
 
-### unity-rig (`unity-asset`)
+### unity-asset-rig (`unity-asset`)
 
-It lives in `crates/unity-rig` of `unity-asset`. `resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` returns `HumanoidBinding { human_name, bone_name, node }`. When several nodes share a bone name, the one whose parent matches the name in `m_HumanDescription.m_Skeleton` wins. `resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` returns `SkeletonBinding { hash, path, node }` by looking each `m_TOS` path up as an animation path.
+It lives in `crates/unity-asset-rig` of `unity-asset`. `resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` returns `HumanoidBinding { human_name, bone_name, node }`. When several nodes share a bone name, the one whose parent matches the name in `m_HumanDescription.m_Skeleton` wins. `resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` returns `SkeletonBinding { hash, path, node }` by looking each `m_TOS` path up as an animation path.
 
-### unity-restore (`unity-asset`, was `unity-export`)
+### unity-asset-restore (`unity-asset`, was `unity-export`)
 
-It lives in `crates/unity-restore` of `unity-asset`. Its API sits behind the `export` feature (`json`, `trivial` and `tables` too) and is off by default. `export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` is the entry point of one export. `Options` holds the shader and script tables (`RefMap`). `Exported` holds `package` (ready for `Package::write`) and `report`.
+It lives in `crates/unity-asset-restore` of `unity-asset`. Its API sits behind the `export` feature (`json`, `trivial` and `tables` too) and is off by default. `export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` is the entry point of one export. `Options` holds the shader and script tables (`RefMap`). `Exported` holds `package` (ready for `Package::write`) and `report`.
 
-### vrchat-api
+### vrchat-toolkit-api
 
-`reqwest-toolkit` (its own repository) re-exported, with VRChat's defaults added. `vrchat_api::builder()` returns a `ClientBuilder` whose `base_url` is `https://api.vrchat.cloud/api/1` and whose `User-Agent` is `vrchat-toolkit/<version>`; `vrchat_api::Client::builder()` is the general builder without a base URL.
+`reqwest-toolkit` (its own repository) re-exported, with VRChat's defaults added. `vrchat_toolkit_api::builder()` returns a `ClientBuilder` whose `base_url` is `https://api.vrchat.cloud/api/1` and whose `User-Agent` is `vrchat-toolkit/<version>`; `vrchat_toolkit_api::Client::builder()` is the general builder without a base URL.
 
 The client itself lives in `reqwest-toolkit`. A `Client` is one session (its cookie and headers), one retry policy and one request interval. Requests are built with `client.get/post/put/patch/delete(path)`, given `.query()`, `.header()`, `.json()`, `.form()`, `.body()` or `.timeout()`, and sent with `.send().await`. A response has `status`, `headers` and `body`, and offers `.text()` and `.json::<T>()`.
 

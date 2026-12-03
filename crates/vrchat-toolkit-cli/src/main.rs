@@ -81,6 +81,26 @@ async fn map(
     }
 }
 
+/// Split the inputs of `map`: the paths as they were given, and the bytes of an input given
+/// as `-` (a `.unitypackage` on stdin).
+async fn map_inputs(
+    inputs: &[PathBuf],
+    forced: Option<Format>,
+    stdin: &Stdin,
+) -> Result<(Vec<PathBuf>, Option<Vec<u8>>)> {
+    let mut paths = Vec::new();
+    let mut bytes = None;
+    for input in inputs {
+        if input == Path::new("-") {
+            let source = input::read(input, Format::Package, forced, "the package", stdin).await?;
+            bytes = Some(source.bytes);
+        } else {
+            paths.push(input.clone());
+        }
+    }
+    Ok((paths, bytes))
+}
+
 async fn run(cli: &Cli) -> Result<Payload> {
     let forced = cli.as_format;
     let stdin = Stdin::new();
@@ -140,6 +160,22 @@ async fn run(cli: &Cli) -> Result<Payload> {
         Cmd::PackageRead { file } => {
             let file = input::read(file, Format::Package, forced, "the package", &stdin).await?;
             cmd::package::read(&file)
+        }
+        Cmd::Map {
+            inputs,
+            out,
+            shader_map,
+            script_map,
+        } => {
+            let (paths, bytes) = map_inputs(inputs, forced, &stdin).await?;
+            cmd::map::run(
+                &paths,
+                out.as_deref(),
+                shader_map.as_deref(),
+                script_map.as_deref(),
+                bytes.as_deref(),
+            )
+            .await
         }
         Cmd::PackageUnpack { file, out } => {
             let dir = unpack_out(out)?;

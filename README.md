@@ -8,33 +8,33 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 
 | クレート | 種別 | 内容 |
 |---|---|---|
-| `crates/vrchat-cli` | バイナリ `vrchat-toolkit` | `avatar`、`package`、`restore`、`package-read`、`package-unpack` |
-| `crates/vrchat-api` | ライブラリ | `reqwest-toolkit` に VRChat の既定値 (ベース URL と `User-Agent`) を載せた薄い層 |
+| `crates/vrchat-toolkit-cli` | バイナリ `vrchat-toolkit` | `avatar`、`package`、`restore`、`map`、`package-read`、`package-unpack` |
+| `crates/vrchat-toolkit-api` | ライブラリ | `reqwest-toolkit` に VRChat の既定値 (ベース URL と `User-Agent`) を載せた薄い層 |
 
-`vrchat-api` はまだコマンドを持ちません。`vrchat-toolkit` のサブコマンドは上の 5 つだけです。
+`vrchat-toolkit-api` はまだコマンドを持ちません。`vrchat-toolkit` のサブコマンドは上の 6 つだけです。
 
 Unity 一般のクレートは `unity-asset` にあります。このリポジトリが使うのは次の 2 つです。
 
 | クレート | 内容 |
 |---|---|
-| `unity-asset` の `crates/unity-rig` | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
-| `unity-asset` の `crates/unity-restore` | バンドルを `.unitypackage` に書き出す。API は feature `export` の後ろにあり、既定では無効 |
+| `unity-asset` の `crates/unity-asset-rig` | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
+| `unity-asset` の `crates/unity-asset-restore` | バンドルを `.unitypackage` に書き出す。API は feature `export` の後ろにあり、既定では無効。`map` が使う `map` モジュール(と `.zip` を読む `zip` feature)も持つ |
 
-既定で無効な feature はクレート側に置きます。`vrchat-toolkit` は `unity-restore` を
-`features = ["export"]` 付きで読むので、`cargo build` でも `package` と `restore` が入ります。
+既定で無効な feature はクレート側に置きます。`vrchat-toolkit` は `unity-asset-restore` を
+`features = ["export", "zip"]` 付きで読むので、`cargo build` でも `package`、`restore`、`map` が入ります。
 
 ## 依存
 
 `unity-asset` のクレートには git で依存します(`git = "https://github.com/NaeCqde/unity-asset"`、`branch = "main"`、使うリビジョンは `Cargo.lock` に固定)。
 
-- `unity-io`、`unity-model`、`unity-package`、`unity-textures`、`unity-yaml`、`unity-yaml-bridge`
-- `unity-rig`、`unity-restore`(`features = ["export"]`)
+- `unity-asset-io`、`unity-asset-model`、`unity-asset-package`、`unity-textures`、`unity-yaml`、`unity-yaml-bridge`
+- `unity-asset-rig`、`unity-asset-restore`(`features = ["export"]`)
 
 外部クレートは次のとおりです。
 
 - `anyhow` 1.0、`clap` 4.6 (derive)、`serde` 1.0、`serde_json` 1.0
 - `reqwest-toolkit` (git) — HTTP、再試行、429 の待機
-- `tokio` 1.54 — `vrchat-api` の待機、CLI のファイル入出力
+- `tokio` 1.54 — `vrchat-toolkit-api` の待機、CLI のファイル入出力
 
 ## コマンド
 
@@ -45,10 +45,22 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 | `vrchat-toolkit avatar <bundle>` | アバターごとに humanoid のボーンと `m_TOS` を解決する |
 | `vrchat-toolkit package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す。`--out` を省くと標準出力に書く |
 | `vrchat-toolkit restore <bundle>` | `package` を既定値で回し、Unity にそのまま開ける形（`<名前>.unitypackage` と `<名前>/`）を書く。解決できなかった名前を最後に列挙する |
+| `vrchat-toolkit map <INPUTS>... [--out DIR] [--shader-map JSON] [--script-map JSON]` | 対応表を作る。入力はプロジェクトの `Assets` 以上のフォルダ、`.unitypackage`、`.zip`(`-` は標準入力のパッケージ) |
 | `vrchat-toolkit package-read <file>` | エントリの一覧と、パッケージの構造上の問題を出す |
 | `vrchat-toolkit package-unpack <file> --out DIR` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` に展開する |
 
 入力はバンドル (`.vrca`、`.unity3d`、`.bundle`、`.bytes`、`.ab`)、`.unitypackage`、JSON の対応表のいずれかです。`-` を渡すと標準入力を読みます。`--json` を付けた `package` は `--out` が必須で、ファイル以外を指すと使用方法のエラーになります。
+
+### `map` が読むもの
+
+`shader-map.json` と `script-map.json` を `--out`(既定はカレント)に書きます。出発点は同梱の
+対応表(VRChat の行と `unity-asset` の行)で、`--shader-map` / `--script-map` を渡すとそれを
+代わりに使います。スキャンした行は後ろに足されます。
+
+- シェーダ: `Shader "Name"` の宣言から名前を、隣の `.shader.meta` から GUID を取る(`fileID` は 4800000)
+- スクリプト: `namespace N` と `class C` から `N.C` を作る(`fileID` は 11500000)
+- 同じ名前が別の GUID で現れたら最初を残し、残りを件数として報告する。間違った GUID は未解決より悪いため
+- `.meta` の無いファイル、名前を取れないファイル、GUID が 32 桁の 16 進でない `.meta` は件数だけ報告して飛ばす
 
 ### `package` が書き出すもの
 
@@ -81,7 +93,7 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 
 `PPtr` は、参照先のアセットの `{fileID, guid, type}` に書き換えます。書き換えられなかった参照は黙って捨てずにレポートへ残します。
 
-既定で使うシェーダ名とスクリプトの対応表は、`unity-restore` の表に VRChat の行を重ねたものです (シェーダ 316 件、スクリプト 72 件)。`--shader-map` と `--script-map` で渡した表は、その上に重ねます。
+既定で使うシェーダ名とスクリプトの対応表は、`unity-asset-restore` の表に VRChat の行を重ねたものです (シェーダ 316 件、スクリプト 72 件)。`--shader-map` と `--script-map` で渡した表は、その上に重ねます。
 
 `--json` の `package` はレポートを 1 つの JSON で返します。キーは `bundleName`、`pathnameScheme`、`totals`、`classes`、`assets`、`references`、`rejected`、`unresolved` です。`unresolved` は未対応のシェーダ (`missingShader`)、解決できなかったスクリプト (`unresolvedScript`)、捨てた参照の種類 (`droppedReference`) を持ちます。
 
@@ -118,17 +130,17 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 
 ## ライブラリ
 
-### unity-rig (`unity-asset`)
+### unity-asset-rig (`unity-asset`)
 
-`unity-asset` の `crates/unity-rig` にあります。`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` は `HumanoidBinding { human_name, bone_name, node }` を返します。同じ名前のノードが複数あるときは、`m_HumanDescription.m_Skeleton` の親名が一致するノードを選びます。`resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` は `SkeletonBinding { hash, path, node }` を返し、`m_TOS` のパスをアニメーションパスで引きます。
+`unity-asset` の `crates/unity-asset-rig` にあります。`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` は `HumanoidBinding { human_name, bone_name, node }` を返します。同じ名前のノードが複数あるときは、`m_HumanDescription.m_Skeleton` の親名が一致するノードを選びます。`resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` は `SkeletonBinding { hash, path, node }` を返し、`m_TOS` のパスをアニメーションパスで引きます。
 
-### unity-restore (`unity-asset`, 旧 `unity-export`)
+### unity-asset-restore (`unity-asset`, 旧 `unity-export`)
 
-`unity-asset` の `crates/unity-restore` にあります。API は feature `export` の後ろにあり(`json`、`trivial`、`tables` も同様)、既定では無効です。`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` が 1 回の書き出しの入口です。`Options` はシェーダとスクリプトの対応表 (`RefMap`) を持ちます。`Exported` は `package` (`Package::write` にそのまま渡せる) と `report` を持ちます。
+`unity-asset` の `crates/unity-asset-restore` にあります。API は feature `export` の後ろにあり(`json`、`trivial`、`tables` も同様)、既定では無効です。`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` が 1 回の書き出しの入口です。`Options` はシェーダとスクリプトの対応表 (`RefMap`) を持ちます。`Exported` は `package` (`Package::write` にそのまま渡せる) と `report` を持ちます。
 
-### vrchat-api
+### vrchat-toolkit-api
 
-`reqwest-toolkit`(別リポジトリ)の再エクスポートに、VRChat の既定値だけを足した層です。`vrchat_api::builder()` が `base_url` を `https://api.vrchat.cloud/api/1`、`User-Agent` を `vrchat-toolkit/<バージョン>` にした `ClientBuilder` を返します。`vrchat_api::Client::builder()` はベース URL の無い汎用のビルダーです。
+`reqwest-toolkit`(別リポジトリ)の再エクスポートに、VRChat の既定値だけを足した層です。`vrchat_toolkit_api::builder()` が `base_url` を `https://api.vrchat.cloud/api/1`、`User-Agent` を `vrchat-toolkit/<バージョン>` にした `ClientBuilder` を返します。`vrchat_toolkit_api::Client::builder()` はベース URL の無い汎用のビルダーです。
 
 クライアント本体は `reqwest-toolkit` にあります。`Client` は 1 セッション (Cookie とヘッダ)、1 つの再試行ポリシー、1 つのリクエスト間隔を持ちます。`client.get/post/put/patch/delete(path)` で組み立て、`.query()`、`.header()`、`.json()`、`.form()`、`.body()`、`.timeout()` を付けて `.send().await` で送ります。応答は `status`、`headers`、`body` を持ち、`.text()` と `.json::<T>()` が使えます。
 

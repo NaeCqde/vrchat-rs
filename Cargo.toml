@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/vrchat-cli",
-    "crates/vrchat-api",
-    "crates/vrchat-restore",
+    "crates/vrchat-toolkit-cli",
+    "crates/vrchat-toolkit-api",
+    "crates/vrchat-toolkit-restore",
 ]
 
 [workspace.package]
