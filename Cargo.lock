@@ -972,7 +972,7 @@ dependencies = [
 [[package]]
 name = "reqwest-toolkit"
 version = "0.1.0"
-source = "git+https://github.com/NaeCqde/reqwest-toolkit?branch=main#277fd4df2ea608259fc346688210402bd89fcdb5"
+source = "git+https://github.com/NaeCqde/reqwest-toolkit?branch=main#1e802119f9935a8d8edab953b346bacd9fb228a6"
 dependencies = [
  "http",
  "reqwest",
