@@ -10,7 +10,7 @@ A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` fil
 |---|---|---|
 | `crates/vrchat-cli` | binary `vrchat` | `avatar`, `package`, `restore`, `package-read`, `package-unpack` |
 | `crates/vrchat-restore` | library | `unity-restore`'s tables with VRChat's SDK scripts and `VRChat/*` shaders merged in |
-| `crates/vrchat-api` | library | the foundation of a HTTP client for the VRChat REST API |
+| `crates/vrchat-api` | library | `reqwest-toolkit` with VRChat's defaults (base URL and `User-Agent`) on top |
 
 `vrchat-api` has no command yet; these five are the whole subcommand surface.
 
@@ -24,7 +24,8 @@ The `unity-rs` crates are git dependencies (`git = "https://github.com/NaeCqde/u
 External crates:
 
 - `anyhow` 1.0, `clap` 4.6 (derive), `serde` 1.0, `serde_json` 1.0
-- `reqwest` 0.12 (rustls, http2) and `tokio` 1.54 — the HTTP and the waits in `vrchat-api`, the file IO in the CLI
+- `reqwest-toolkit` (git) — the HTTP, the retries and the 429 waits
+- `tokio` 1.54 — the waits in `vrchat-api`, the file IO in the CLI
 
 ## Commands
 
@@ -118,14 +119,17 @@ It lives in `crates/unity-restore` of `unity-rs`. Its API sits behind the `expor
 
 ### vrchat-api
 
-A `Client` is one session (its cookie and SDK headers), one retry policy and one request interval. Requests are built with `client.get/post/put/patch/delete(path)`, given `.query()`, `.header()`, `.json()`, `.form()`, `.body()` or `.timeout()`, and sent with `.send().await`. A response has `status`, `headers` and `body`, and offers `.text()` and `.json::<T>()`.
+`reqwest-toolkit` (its own repository) re-exported, with VRChat's defaults added. `vrchat_api::builder()` returns a `ClientBuilder` whose `base_url` is `https://api.vrchat.cloud/api/1` and whose `User-Agent` is `vrchat-toolkit/<version>`; `vrchat_api::Client::builder()` is the general builder without a base URL.
+
+The client itself lives in `reqwest-toolkit`. A `Client` is one session (its cookie and headers), one retry policy and one request interval. Requests are built with `client.get/post/put/patch/delete(path)`, given `.query()`, `.header()`, `.json()`, `.form()`, `.body()` or `.timeout()`, and sent with `.send().await`. A response has `status`, `headers` and `body`, and offers `.text()` and `.json::<T>()`.
 
 - a 429 is waited out with `Retry-After` (plus a 5-second margin by default) or `rate_limit_wait`, up to `rate_limit_tries` waits
 - a 5xx or a communication error is retried with an exponential backoff (500 ms doubling, capped at 30 s, with jitter) up to `max_attempts` attempts
-- a 401 calls the `on_unauthorized` hook once per request, then sends the request again
+- a 401 calls the `on_unauthorized` hook once per request, then sends the request again; `Unauthorized::Caller` leaves it to the caller instead, and requests answered 401 at the same time share one login
+- `on_unauthorized_for([...], hook)` limits the hook to the named hosts
 - every wait goes through `Clock`, so a test measures the waits without waiting
 
-The defaults are `https://api.vrchat.cloud/api/1` for `base_url`, `vrchat-api/<version>` for `User-Agent`, 30 s to connect, 60 s of read timeout and no request interval (0). The cookie and SDK headers are only sent to the origin of the base URL, and redirects are not followed.
+The defaults are `https://api.vrchat.cloud/api/1` for `base_url`, `vrchat-toolkit/<version>` for `User-Agent`, 30 s to connect, 60 s of read timeout and no request interval (0). The cookie and the headers are only sent to the origin of the base URL, and redirects are not followed.
 
 Limits: the real API has not been called yet (the tests use a fake server on `127.0.0.1`). There is no S3 upload procedure, no paging and no typed JSON.
 

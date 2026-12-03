@@ -6,7 +6,7 @@ name: security
 # token CLAUDE_CODE_OAUTH_TOKEN is no longer used). docs/SPEC.md (if present) is the up to date specification: when the code disagrees with it,
 # the code is wrong.
 #
-# The crates of `unity-rs` are git dependencies (`git = "https://github.com/NaeCqde/unity-rs", branch = "main"`): cargo fetches the
+# The crates of `unity-asset` are git dependencies (`git = "https://github.com/NaeCqde/unity-asset", branch = "main"`): cargo fetches the
 # revision recorded in `Cargo.lock`, nothing is cloned next to the checkout.
 #
 # 1. A pull request from this repository (not Dependabot's, not a draft, not the weekly job's own): the agent reviews the diff, fixes
@@ -107,7 +107,7 @@ jobs:
                       BASE: ${{ github.base_ref }}   BRANCH: ${{ github.event.pull_request.head.ref }}
 
                       Security review of this pull request (the diff: `git diff origin/${{ github.base_ref }}...HEAD`), with `docs/SPEC.md`
-                      (if present) as the specification. The crates of `unity-rs` are git dependencies of this repository, fetched
+                      (if present) as the specification. The crates of `unity-asset` are git dependencies of this repository, fetched
                       by cargo from the revision in `Cargo.lock`: build and test from the root of this repository.
                       1. Look for vulnerabilities that can really be exploited: injection, path traversal, SSRF, broken authentication or
                          authorization, secrets in the code, unsafe deserialization, unsafe use of `unsafe`, dependency problems. Skip

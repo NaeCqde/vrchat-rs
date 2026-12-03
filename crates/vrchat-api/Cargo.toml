@@ -1,17 +1,14 @@
 [package]
 name = "vrchat-api"
-description = "VRChat REST API foundation: an async client with retries, 429 handling and a per-instance request interval"
+description = "VRChat's defaults on top of `reqwest-toolkit`: the API base URL and the `User-Agent`"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
-http = { workspace = true }
-reqwest = { workspace = true }
-serde = { workspace = true }
-serde_json = { workspace = true }
-tokio = { workspace = true }
+reqwest-toolkit = { git = "https://github.com/NaeCqde/reqwest-toolkit", branch = "main" }
 
 [dev-dependencies]
 serde_json = { workspace = true }
+tokio = { workspace = true }

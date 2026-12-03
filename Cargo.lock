@@ -970,6 +970,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "reqwest-toolkit"
+version = "0.1.0"
+source = "git+https://github.com/NaeCqde/reqwest-toolkit?branch=main#1e802119f9935a8d8edab953b346bacd9fb228a6"
+dependencies = [
+ "http",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1515,9 +1527,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "vrchat-api"
 version = "0.1.0"
 dependencies = [
- "http",
- "reqwest",
- "serde",
+ "reqwest-toolkit",
  "serde_json",
  "tokio",
 ]

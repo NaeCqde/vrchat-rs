@@ -1,27 +1,28 @@
 # vrchat-api
 
-VRChat の REST API(`https://api.vrchat.cloud/api/1`)を叩くための土台。ライブラリのみで、
+VRChat の REST API(`https://api.vrchat.cloud/api/1`)を叩くための薄い層。ライブラリのみで、
 コマンドは持たない(`vrchat` のサブコマンドは増やしていない)。
 
-持っているのは HTTP の薄い層だけ:
+クライアント本体(再試行、429 の待ち直し、401 のフック、リクエスト間隔、差し替え可能な
+`Clock`)は `reqwest-toolkit`(git 依存)にあり、この crate はそれを再エクスポートして
+VRChat の既定値を足すだけ:
 
-- 1 つの `Client` = 1 セッション(`auth` Cookie と `X-...` の SDK ヘッダを保持)
-- 429 の待ち直し、5xx / 通信エラーの指数バックオフ、401 での再ログインのフック
-- `Client` インスタンスごとのリクエスト間隔
-- 時間(`Clock`)を差し替えられるので、テストは実時間を待たずに待ち時間を測れる
+- `vrchat_api::builder()` が `base_url` を `https://api.vrchat.cloud/api/1`、`User-Agent` を
+  `vrchat-toolkit/<crate version>` にした `ClientBuilder` を返す
+- `vrchat_api::Client::builder()` はベース URL の無い汎用のビルダー(完全な URL だけを送れる)
 
 ## 使い方
 
 ```rust
-use vrchat_api::{Client, Error};
+use vrchat_api::Error;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Error> {
-    let mut client = Client::builder()
+    let mut client = vrchat_api::builder()
         .user_agent("my-app/1.0")
         .cookie("auth=...")                                  // ログインで得た Cookie
-        .sdk_header("X-Platform", "standalonewindows")
-        .sdk_header("X-Client-Version", "1.0.0")
+        .header("X-Platform", "standalonewindows")
+        .header("X-Client-Version", "1.0.0")
         .build();
 
     // セッションが切れた(401)ときに 1 回だけ呼ばれる。ここでログインし直して
@@ -59,9 +60,12 @@ async fn main() -> Result<(), Error> {
 | `.timeout(Duration)` | そのリクエストだけの接続/読みのタイムアウト |
 
 `path` は `/` で始まる API パス(`/users/me`)。`http://` / `https://` で始まる完全な URL は
-そのまま使われる。Cookie と SDK ヘッダは API と同じ origin(スキームとホスト・ポート)にだけ
+そのまま使われる。Cookie とクライアント共通のヘッダ(`ClientBuilder::header` /
+`Client::set_header` で足したもの)は API と同じ origin(スキームとホスト・ポート)にだけ
 送り、別ホスト(アップロード先など)や `https` から `http` へのダウングレードには送らない。
-リダイレクトは追わない(3xx は `Error::Api`)。追うと SDK ヘッダが転送先へ漏れるため。
+リクエスト単位の `.header(..)` は、そのリクエストの送り先が別ホストでもそのまま送る
+(呼び出し側がそのホスト用の値を渡すため)。リダイレクトは追わない(3xx は `Error::Api`)。
+追うと共通ヘッダが転送先へ漏れるため。
 
 `.send()` は成功したとき `Response { status, headers, body: Vec<u8> }` を返す
 (`.text()` / `.json::<T>()` つき)。
@@ -88,13 +92,20 @@ async fn main() -> Result<(), Error> {
 
 ### 401
 
-`client.on_unauthorized(|client| ...)` のフックが 1 リクエストにつき 1 回だけ呼ばれ、
-そのあと元のリクエストがもう一度送られる。フックが無ければ 401 はそのまま
-`Error::Api`。次の 401 では再ログインしない:
+`client.on_unauthorized(|client| ...)`(または `ClientBuilder::on_unauthorized`)のフックが
+1 リクエストにつき 1 回だけ呼ばれ、そのあと元のリクエストがもう一度送られる。当てはまる
+フックが無ければ 401 は `Error::Unauthorized` で呼び出し元に返る。同時に 401 になった
+リクエストはログインを 1 回だけ共有し、残りはそれを待って新しい Cookie で送り直す。
+次の 401 では再ログインしない:
 
 - そのリクエストが Cookie を載せていなかった(Cookie 無しで 401 = セッション切れではない)
 - フックの中から出たリクエストの 401(自分の答え)
 - すでに 1 回再ログインした
+- `Unauthorized::Caller` を選んだ(すべての 401 を呼び出し元が扱う)
+- `on_unauthorized_for([...], hook)` のホストに当てはまらない 401
+
+呼び出し元がログインを持つ場合は `ClientBuilder::unauthorized(Unauthorized::Caller)` を
+使い、`Error::Unauthorized` を見てから自分でログインして送り直す。
 
 ### リクエスト間隔
 
@@ -114,10 +125,10 @@ async fn main() -> Result<(), Error> {
 
 | 設定 | 既定 | 変え方 |
 | --- | --- | --- |
-| `base_url` | `https://api.vrchat.cloud/api/1` | `Client::builder().base_url(..)` |
-| `User-Agent` | `vrchat-api/<crate version>` | `Client::builder().user_agent(..)` |
-| Cookie | なし | `Client::builder().cookie(..)` / `client.set_cookie(..)` |
-| SDK ヘッダ | なし | `Client::builder().sdk_header(..)` / `client.set_sdk_header(..)` |
+| `base_url` | `https://api.vrchat.cloud/api/1`(`vrchat_api::builder()`) | `vrchat_api::builder().base_url(..)` / `ClientBuilder::base_url` |
+| `User-Agent` | `vrchat-toolkit/<crate version>`(`vrchat_api::builder()`)。`Client::builder()` は `reqwest-toolkit/<version>` | `ClientBuilder::user_agent(..)` |
+| Cookie | なし | `ClientBuilder::cookie(..)` / `client.set_cookie(..)` |
+| 共通ヘッダ | なし | `ClientBuilder::header(..)` / `client.set_header(..)` |
 | `RetryPolicy::max_attempts` | 3 | `client.retry_mut().max_attempts = ..` |
 | `RetryPolicy::base_delay` | 500 ms | 同上 |
 | `RetryPolicy::max_delay` | 30 s | 同上 |
@@ -128,17 +139,17 @@ async fn main() -> Result<(), Error> {
 | `RetryPolicy::retry_after_margin` | 5 s | 同上 |
 | `RetryPolicy::retry_after_max` | 86400 s | 同上 |
 | `RequestInterval::min_interval` | 0(無効) | `client.interval_mut().min_interval = ..` |
-| `connect_timeout` | 30 s | `Client::builder().connect_timeout(Some(..))` |
-| `read_timeout` | 60 s | `Client::builder().read_timeout(Some(..))` |
+| `connect_timeout` | 30 s | `ClientBuilder::connect_timeout(Some(..))` |
+| `read_timeout` | 60 s | `ClientBuilder::read_timeout(Some(..))` |
 | 待ちのログ | stderr に 1 行 | `ClientBuilder::notifier(..)` / `quiet()` |
-| `Clock` | `SystemClock`(実時間) | `Client::builder().clock(..)` |
+| `Clock` | `SystemClock`(実時間) | `ClientBuilder::clock(..)` |
 
 `retry()` / `retry_mut()` / `interval()` / `interval_mut()` は `Client` に 1 つだけ持って
 いるので、書き換えた内容は次のリクエストから効く(ポリシーはリクエストごとにコピーして使う)。
 
 ## テストのために時間を差し替える
 
-`Clock` を実装したものを `Client::builder().clock(..)` に渡すと、待ちはすべてそこを通る。
+`Clock` を実装したものを `ClientBuilder::clock(..)` に渡すと、待ちはすべてそこを通る。
 テストでは実時間を待たずに「どれだけ待ったか」を検証できる:
 
 ```rust
@@ -163,23 +174,14 @@ impl Clock for FakeClock {
 }
 ```
 
-この crate の `tests/http.rs` は、`127.0.0.1` の `TcpListener` で偽の VRChat を立て、この
-`Clock` で待ち時間を測っている(外部ネットワークには出ない)。実測値:
+クライアント本体のテスト(偽サーバ相手の 429 / 5xx / 401 / origin の検証)は
+`reqwest-toolkit` の `tests/http.rs` にあり、この crate の `src/lib.rs` の単体テストは
+VRChat の既定値(`builder()` のベース URL と `User-Agent`)だけを見ている。
 
-| テスト | 測った待ち |
-| --- | --- |
-| 429 `Retry-After: 3` → 200 | 8 s を 1 回(3 + margin 5)、送信 2 回 |
-| 429 ヘッダ無し → 200 | 3600 s を 1 回 |
-| 429 が続く(`rate_limit_tries = 2`) | 3600 s を 2 回、送信 3 回でエラー |
-| 429 が続く(`rate_limit_wait = 0`) | 待ち 0、送信 1 回でエラー |
-| 500 → 500 → 200 | 100 ms, 200 ms(送信 3 回) |
-| 500 が続く(`max_delay = 150 ms`) | 100 ms, 150 ms、送信 3 回でエラー |
-| `min_interval = 200 ms` で 3 連続 | 送信時刻 0 ms, 200 ms, 400 ms |
-| 401 → 200(フックあり) | フック 1 回、2 回目の Cookie が新しいもの |
+## HTTP の依存: `reqwest`(rustls、非同期、`reqwest-toolkit` 経由)
 
-## HTTP の依存: `reqwest`(rustls、非同期)
-
-**`reqwest` 0.12(default features を外し `rustls-tls`、`http2`、`charset`)** を使う。
+**`reqwest` 0.12(default features を外し `rustls-tls`、`http2`、`charset`)** を
+`reqwest-toolkit` が使う。
 
 - この土台を使うのは GUI と CLI で、どちらも `tokio` のランタイムで動く。待ちを async にすると、
   呼び出し側のスレッドを塞がない。
@@ -189,12 +191,12 @@ impl Clock for FakeClock {
 - ステータスはエラーにしない(`error_for_status` を呼ばない)ので、429 / 401 / 5xx をそのまま
   自分で扱える。
 
-待機は `Clock` を通す(`SystemClock` は `tokio::time::sleep`)。テストは実時間を待たない。
+待機は `Clock` を通す(`SystemClock` は `tokio::time::sleep`)。
 
 ## 制限
 
-- 実 API は叩いていない(トークンも無い)。上の数値はすべて偽サーバ相手のテストで測った
-  もの。
-- アップロード(S3 への PUT など)の手順そのものはまだ無い。Cookie と SDK ヘッダを別ホストに
+- 実 API は叩いていない(トークンも無い)。再試行や 401 の数値は `reqwest-toolkit` が
+  偽サーバ相手に測っている。
+- アップロード(S3 への PUT など)の手順そのものはまだ無い。Cookie と共通ヘッダを別ホストに
   送らない作りにはしてある。
 - ページングや JSON の型は持たない(`Response::json::<T>()` で呼び出し側が決める)。
