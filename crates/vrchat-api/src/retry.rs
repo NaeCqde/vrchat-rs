@@ -1,8 +1,8 @@
 //! The retry policy of a client.
 
+use http::HeaderMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use ureq::http::HeaderMap;
 
 /// How often and how long the client waits before it sends a request again.
 ///
@@ -95,7 +95,7 @@ impl RetryPolicy {
     #[must_use]
     pub fn retry_after(&self, headers: &HeaderMap) -> Option<Duration> {
         let seconds: u64 = headers
-            .get(ureq::http::header::RETRY_AFTER)?
+            .get(http::header::RETRY_AFTER)?
             .to_str()
             .ok()?
             .trim()
@@ -133,12 +133,12 @@ pub(crate) fn describe_wait(wait: Duration) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ureq::http::HeaderValue;
+    use http::header::HeaderValue;
 
     fn headers(value: &str) -> HeaderMap {
         let mut h = HeaderMap::new();
         h.insert(
-            ureq::http::header::RETRY_AFTER,
+            http::header::RETRY_AFTER,
             HeaderValue::from_str(value).unwrap(),
         );
         h

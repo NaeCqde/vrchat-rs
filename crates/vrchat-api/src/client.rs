@@ -4,11 +4,13 @@ use crate::clock::{Clock, SystemClock};
 use crate::error::{ApiError, Error};
 use crate::interval::RequestInterval;
 use crate::retry::{describe_wait, RetryPolicy};
+use http::{HeaderMap, Method};
 use serde::Serialize;
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use ureq::http::{HeaderMap, Method};
 
 /// The VRChat API, where a client goes unless [`ClientBuilder::base_url`] says otherwise.
 pub const DEFAULT_BASE_URL: &str = "https://api.vrchat.cloud/api/1";
@@ -30,7 +32,13 @@ pub fn default_user_agent() -> String {
 
 /// A hook that is called when a request was answered 401 (the session ended), to log in
 /// again before the request is sent once more.
-pub type UnauthorizedHook = dyn Fn(&Client) -> Result<(), Error> + Send + Sync + 'static;
+///
+/// It returns a boxed future, so it can wait on IO of its own (a login request) while the
+/// client holds it as a `dyn` value.
+pub type UnauthorizedHook = dyn for<'a> Fn(&'a Client) -> Pin<Box<dyn Future<Output = Result<(), Error>> + Send + 'a>>
+    + Send
+    + Sync
+    + 'static;
 
 /// Where the client tells what it waits for.
 pub type Notifier = dyn Fn(&str) + Send + Sync + 'static;
@@ -39,23 +47,26 @@ pub type Notifier = dyn Fn(&str) + Send + Sync + 'static;
 ///
 /// One client is one session: it holds the `auth` cookie, the `X-...` SDK headers, the
 /// retry policy, the request interval and the clock. Requests are made through the
-/// builders of [`Client::get`] and friends, which end in `.send()`.
+/// builders of [`Client::get`] and friends, which end in `.send().await`.
 ///
 /// ```
-/// use vrchat_api::{Client, RetryPolicy};
 /// use std::time::Duration;
+/// use vrchat_api::Client;
 ///
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() {
 /// let mut client = Client::builder()
 ///     .user_agent("my-app/1.0")
 ///     .cookie("auth=...")
 ///     .build();
 /// client.retry_mut().rate_limit_wait = Duration::from_secs(60);
-/// // client.get("/users/me").send()?;
+/// // client.get("/users/me").send().await?;
+/// # }
 /// ```
 pub struct Client {
     base_url: String,
     user_agent: String,
-    agent: ureq::Agent,
+    http: reqwest::Client,
     cookie: Mutex<Option<String>>,
     sdk_headers: Vec<(String, String)>,
     retry: RetryPolicy,
@@ -160,7 +171,10 @@ impl Client {
     /// hook, a 401 is an [`Error::Api`] like any other status.
     pub fn on_unauthorized<F>(&mut self, hook: F)
     where
-        F: Fn(&Client) -> Result<(), Error> + Send + Sync + 'static,
+        F: for<'a> Fn(&'a Client) -> Pin<Box<dyn Future<Output = Result<(), Error>> + Send + 'a>>
+            + Send
+            + Sync
+            + 'static,
     {
         self.hook = Some(Arc::new(hook));
     }
@@ -222,17 +236,22 @@ impl Client {
 
     /// Waits out the interval of this client, then records the request: called right
     /// before every attempt goes out.
-    fn wait_for_interval(&self) {
+    async fn wait_for_interval(&self) {
         let min = self.interval.min_interval;
-        let mut last = self.last_request.lock().unwrap_or_else(|e| e.into_inner());
-        let now = self.clock.now();
-        if let Some(last) = *last {
-            let elapsed = now.saturating_duration_since(last);
-            if elapsed < min {
-                self.clock.sleep(min - elapsed);
+        let wait = {
+            let last = *self.last_request.lock().unwrap_or_else(|e| e.into_inner());
+            match last {
+                Some(last) => {
+                    let elapsed = self.clock.now().saturating_duration_since(last);
+                    (elapsed < min).then(|| min - elapsed)
+                }
+                None => None,
             }
+        };
+        if let Some(wait) = wait {
+            self.clock.sleep(wait).await;
         }
-        *last = Some(self.clock.now());
+        *self.last_request.lock().unwrap_or_else(|e| e.into_inner()) = Some(self.clock.now());
     }
 
     /// Tells one wait (through the notifier the client was given).
@@ -241,7 +260,7 @@ impl Client {
     }
 
     /// Sends the request, waiting and sending it again as the policy says.
-    fn execute(
+    async fn execute(
         &self,
         method: Method,
         url: &str,
@@ -256,9 +275,12 @@ impl Client {
         let mut waited_429 = 0u32;
         let mut relogged = false;
         loop {
-            self.wait_for_interval();
+            self.wait_for_interval().await;
             let cookie = self.cookie().unwrap_or_default();
-            match self.send_once(&method, url, headers, payload, timeout, &cookie) {
+            match self
+                .send_once(&method, url, headers, payload, timeout, &cookie)
+                .await
+            {
                 Ok((status, headers, body)) if (200..300).contains(&status) => {
                     return Ok(Response {
                         status,
@@ -287,7 +309,7 @@ impl Client {
                                 ""
                             }
                         ));
-                        self.clock.sleep(wait);
+                        self.clock.sleep(wait).await;
                         continue;
                     }
                     // The session ended: log in again (through the hook) and send once more.
@@ -301,7 +323,7 @@ impl Client {
                         if let Some(hook) = self.hook.clone() {
                             relogged = true;
                             self.in_relogin.store(true, Ordering::SeqCst);
-                            let outcome = hook(self);
+                            let outcome = hook(self).await;
                             self.in_relogin.store(false, Ordering::SeqCst);
                             outcome?;
                             continue;
@@ -316,7 +338,7 @@ impl Client {
                             retries + 1,
                             max_attempts
                         ));
-                        self.clock.sleep(wait);
+                        self.clock.sleep(wait).await;
                         continue;
                     }
                     return Err(Error::Api(ApiError {
@@ -336,7 +358,7 @@ impl Client {
                             retries + 1,
                             max_attempts
                         ));
-                        self.clock.sleep(wait);
+                        self.clock.sleep(wait).await;
                         continue;
                     }
                     return Err(error);
@@ -346,7 +368,7 @@ impl Client {
     }
 
     /// One attempt: builds the request afresh and reads the whole answer.
-    fn send_once(
+    async fn send_once(
         &self,
         method: &Method,
         url: &str,
@@ -355,55 +377,52 @@ impl Client {
         timeout: Option<Duration>,
         cookie: &str,
     ) -> Result<(u16, HeaderMap, Vec<u8>), Error> {
-        let mut builder = ureq::http::Request::builder()
-            .method(method.clone())
-            .uri(url)
-            .header("User-Agent", self.user_agent.as_str())
-            .header("Accept", "application/json");
+        let target = reqwest::Url::parse(url)
+            .map_err(|e| Error::Url(format!("the request for {url} could not be built: {e}")))?;
+        let mut headers = HeaderMap::new();
+        header(&mut headers, "User-Agent", self.user_agent.as_str(), url)?;
+        header(&mut headers, "Accept", "application/json", url)?;
         // The cookie and the SDK headers are credentials: they go to the API only, never to
         // another origin a full URL points at (an upload target, say), and never over a
         // downgraded scheme.
         let ours = same_origin(url, &self.base_url);
         if ours {
             for (name, value) in self.sdk_headers.iter().chain(extra) {
-                builder = builder.header(name.as_str(), value.as_str());
+                header(&mut headers, name, value, url)?;
             }
             if !cookie.is_empty() {
-                builder = builder.header("Cookie", cookie);
+                header(&mut headers, "Cookie", cookie, url)?;
             }
         } else {
             for (name, value) in extra {
-                builder = builder.header(name.as_str(), value.as_str());
+                header(&mut headers, name, value, url)?;
             }
         }
         let body = payload.map(|p| p.bytes.clone()).unwrap_or_default();
         if let Some(content_type) = payload.and_then(|p| p.content_type) {
-            builder = builder.header("Content-Type", content_type);
+            header(&mut headers, "Content-Type", content_type, url)?;
         }
-        let request = builder
-            .body(body)
-            .map_err(|e| Error::Url(format!("the request for {url} could not be built: {e}")))?;
-        let request = match timeout {
-            Some(timeout) => self
-                .agent
-                .configure_request(request)
-                .timeout_connect(Some(timeout))
-                .timeout_send_body(Some(timeout))
-                .timeout_recv_body(Some(timeout))
-                .build(),
-            None => request,
-        };
-        let mut response = self
-            .agent
-            .run(request)
+        let mut builder = self
+            .http
+            .request(method.clone(), target)
+            .headers(headers)
+            .body(body);
+        // `ureq` had a connect/send/recv timeout apart; `reqwest` has one limit for the whole
+        // request (connect and TLS included), so a per-request override is applied here.
+        if let Some(timeout) = timeout {
+            builder = builder.timeout(timeout);
+        }
+        let response = builder
+            .send()
+            .await
             .map_err(|e| Error::Transport(format!("the request to {url} failed: {e}")))?;
         let status = response.status().as_u16();
         let headers = response.headers().clone();
         let body = response
-            .body_mut()
-            .with_config()
-            .read_to_vec()
-            .map_err(|e| Error::Transport(format!("the answer of {url} broke off: {e}")))?;
+            .bytes()
+            .await
+            .map_err(|e| Error::Transport(format!("the answer of {url} broke off: {e}")))?
+            .to_vec();
         Ok((status, headers, body))
     }
 }
@@ -518,24 +537,32 @@ impl ClientBuilder {
     }
 
     /// Makes the client.
+    ///
+    /// # Panics
+    ///
+    /// When the HTTP client cannot be built at all (a broken TLS backend), which is not a
+    /// condition a caller can do anything about.
     #[must_use]
     pub fn build(self) -> Client {
         let base_url = self.base_url.trim_end_matches('/').to_string();
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            // Redirects are not followed: the SDK headers travel with the request, and ureq
-            // only strips `Authorization` and `Cookie` from a redirect, so following one to
-            // another host would leak them. A 3xx is an `Error::Api` like any other status.
-            .max_redirects(0)
-            .timeout_connect(self.connect_timeout)
-            .timeout_send_body(self.read_timeout)
-            .timeout_recv_body(self.read_timeout)
-            .build()
-            .into();
+        let mut builder = reqwest::Client::builder()
+            // Redirects are not followed: the SDK headers travel with the request, and a
+            // redirect is stripped of `Authorization` and `Cookie` only, so following one to
+            // another host would leak the SDK headers. A 3xx is an `Error::Api` like any
+            // other status. No status is turned into an error either: that is what
+            // `error_for_status` would do, and the client never calls it.
+            .redirect(reqwest::redirect::Policy::none());
+        if let Some(timeout) = self.connect_timeout {
+            builder = builder.connect_timeout(timeout);
+        }
+        if let Some(timeout) = self.read_timeout {
+            builder = builder.read_timeout(timeout);
+        }
+        let http = builder.build().expect("the HTTP client could not be built");
         Client {
             base_url,
             user_agent: self.user_agent,
-            agent,
+            http,
             cookie: Mutex::new(self.cookie.filter(|c| !c.is_empty())),
             sdk_headers: self.sdk_headers,
             retry: self.retry,
@@ -653,7 +680,7 @@ impl<'a> Request<'a> {
     /// [`Error::Api`] when the API answered with a status the client does not accept,
     /// [`Error::Transport`] when no answer was read, [`Error::Url`] for a path that is not
     /// one, [`Error::Body`] when the body could not be made.
-    pub fn send(self) -> Result<Response, Error> {
+    pub async fn send(self) -> Result<Response, Error> {
         let payload = match self.body {
             None => None,
             Some(Body::Json(bytes)) => Some(Payload {
@@ -670,13 +697,15 @@ impl<'a> Request<'a> {
             }),
         };
         let url = build_url(self.client.url(&self.path)?, &self.query);
-        self.client.execute(
-            self.method,
-            &url,
-            &self.headers,
-            payload.as_ref(),
-            self.timeout,
-        )
+        self.client
+            .execute(
+                self.method,
+                &url,
+                &self.headers,
+                payload.as_ref(),
+                self.timeout,
+            )
+            .await
     }
 }
 
@@ -713,6 +742,16 @@ impl Response {
         serde_json::from_slice(&self.body)
             .map_err(|e| Error::Body(format!("the answer is not the JSON expected: {e}")))
     }
+}
+
+/// Adds one header to `headers`, or says which one could not be made.
+fn header(headers: &mut HeaderMap, name: &str, value: &str, url: &str) -> Result<(), Error> {
+    let name = http::header::HeaderName::from_bytes(name.as_bytes())
+        .map_err(|e| Error::Url(format!("the request for {url} could not be built: {e}")))?;
+    let value = http::header::HeaderValue::from_str(value)
+        .map_err(|e| Error::Url(format!("the request for {url} could not be built: {e}")))?;
+    headers.append(name, value);
+    Ok(())
 }
 
 /// The scheme and the authority (host with its port) of an absolute URL.

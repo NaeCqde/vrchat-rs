@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 serde_json.workspace = true
+tokio = { workspace = true, features = ["fs"] }
 unity-io = { path = "../../../unity-rs/crates/unity-io" }
 unity-model = { path = "../../../unity-rs/crates/unity-model" }
 unity-package = { path = "../../../unity-rs/crates/unity-package" }

@@ -13,7 +13,7 @@ use crate::diag::debug;
 use crate::error::{Classify, Result};
 use serde_json::Value;
 use std::fmt::Arguments;
-use std::io::Write;
+use tokio::io::AsyncWriteExt;
 
 /// The result of one subcommand: its structured form, its human-readable form, its report.
 pub struct Payload {
@@ -91,7 +91,7 @@ impl Lines {
 ///
 /// With `--json` the document is the only thing written (stdout); otherwise the human text and
 /// the report go to stderr and stdout gets the produced file's bytes, if the payload is a file.
-pub fn emit(payload: Payload, json: bool) -> Result<()> {
+pub async fn emit(payload: Payload, json: bool) -> Result<()> {
     let Payload {
         json: doc,
         text,
@@ -102,34 +102,34 @@ pub fn emit(payload: Payload, json: bool) -> Result<()> {
         let mut s = doc.to_string();
         s.push('\n');
         debug!("document: {} bytes on stdout", s.len());
-        return write_stdout(s.as_bytes());
+        return write_stdout(s.as_bytes()).await;
     }
-    write_stderr(&text)?;
-    write_stderr(&report)?;
+    write_stderr(&text).await?;
+    write_stderr(&report).await?;
     match payload {
         Some(bytes) => {
             debug!("payload: {} bytes on stdout", bytes.len());
-            write_stdout(&bytes)
+            write_stdout(&bytes).await
         }
         None => Ok(()),
     }
 }
 
 /// Write human-readable text on stderr.
-fn write_stderr(report: &str) -> Result<()> {
+async fn write_stderr(report: &str) -> Result<()> {
     if report.is_empty() {
         return Ok(());
     }
-    let mut err = std::io::stderr().lock();
-    err.write_all(report.as_bytes()).io()?;
-    err.flush().io()
+    let mut err = tokio::io::stderr();
+    err.write_all(report.as_bytes()).await.io()?;
+    err.flush().await.io()
 }
 
 /// Write bytes to stdout and flush them.
-fn write_stdout(bytes: &[u8]) -> Result<()> {
-    let mut out = std::io::stdout().lock();
-    out.write_all(bytes).io()?;
-    out.flush().io()
+async fn write_stdout(bytes: &[u8]) -> Result<()> {
+    let mut out = tokio::io::stdout();
+    out.write_all(bytes).await.io()?;
+    out.flush().await.io()
 }
 
 /// Format a byte count compactly (`1.5 MiB`).

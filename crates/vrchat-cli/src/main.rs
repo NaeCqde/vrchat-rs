@@ -34,6 +34,8 @@ use output::Payload;
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use tokio::io::AsyncWriteExt;
 
 /// Where the produced `.unitypackage` goes, checked against the output rules of `--json`.
 fn package_out(out: Option<&Out>, json: bool) -> Result<Out> {
@@ -63,24 +65,26 @@ fn unpack_out(out: &Path) -> Result<PathBuf> {
 }
 
 /// Read an optional `--shader-map` / `--script-map` input.
-fn map(
+async fn map(
     arg: Option<&Path>,
     forced: Option<Format>,
     what: &'static str,
     stdin: &Stdin,
 ) -> Result<Option<Source>> {
     match arg {
-        Some(p) => input::read(p, Format::Json, forced, what, stdin).map(Some),
+        Some(p) => input::read(p, Format::Json, forced, what, stdin)
+            .await
+            .map(Some),
         None => Ok(None),
     }
 }
 
-fn run(cli: &Cli) -> Result<Payload> {
+async fn run(cli: &Cli) -> Result<Payload> {
     let forced = cli.as_format;
     let stdin = Stdin::new();
     match &cli.cmd {
         Cmd::Avatar { bundle } => {
-            let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin)?;
+            let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin).await?;
             cmd::avatar::run(&bundle)
         }
         Cmd::Package {
@@ -92,9 +96,9 @@ fn run(cli: &Cli) -> Result<Payload> {
         } => {
             // The output rules come first: they must fail before stdin is read.
             let out = package_out(out.as_ref(), cli.json)?;
-            let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin)?;
-            let shader_map = map(shader_map.as_deref(), forced, "the shader map", &stdin)?;
-            let script_map = map(script_map.as_deref(), forced, "the script map", &stdin)?;
+            let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin).await?;
+            let shader_map = map(shader_map.as_deref(), forced, "the shader map", &stdin).await?;
+            let script_map = map(script_map.as_deref(), forced, "the script map", &stdin).await?;
             cmd::package::run(&cmd::package::Args {
                 bundle: &bundle,
                 out: &out,
@@ -102,15 +106,16 @@ fn run(cli: &Cli) -> Result<Payload> {
                 shader_map: shader_map.as_ref(),
                 script_map: script_map.as_ref(),
             })
+            .await
         }
         Cmd::PackageRead { file } => {
-            let file = input::read(file, Format::Package, forced, "the package", &stdin)?;
+            let file = input::read(file, Format::Package, forced, "the package", &stdin).await?;
             cmd::package::read(&file)
         }
         Cmd::PackageUnpack { file, out } => {
             let dir = unpack_out(out)?;
-            let file = input::read(file, Format::Package, forced, "the package", &stdin)?;
-            cmd::package::unpack(&file, &dir)
+            let file = input::read(file, Format::Package, forced, "the package", &stdin).await?;
+            cmd::package::unpack(&file, &dir).await
         }
     }
 }
@@ -147,28 +152,33 @@ fn parse(raw: &[OsString], json: bool) -> std::result::Result<Cli, (clap::Error,
 const FAILURE_MARKER: &str = "{\"error\":\"please read stderr\"}";
 
 /// Write one line to stdout and flush it: a failure still has to deliver its marker.
-fn write_marker() {
-    let mut out = std::io::stdout().lock();
-    let _ = out.write_all(FAILURE_MARKER.as_bytes());
-    let _ = out.write_all(b"\n");
-    let _ = out.flush();
+async fn write_marker() {
+    let mut out = tokio::io::stdout();
+    let _ = out.write_all(FAILURE_MARKER.as_bytes()).await;
+    let _ = out.write_all(b"\n").await;
+    let _ = out.flush().await;
+}
+
+/// The process exit code of a failure kind (2..=5, so it fits a byte).
+fn exit_code(code: i32) -> ExitCode {
+    ExitCode::from(u8::try_from(code).unwrap_or(1))
 }
 
 /// Report a failure and exit: the marker on stdout and the envelope on stderr with `--json`,
 /// else `error: ...` on stderr as before.
-fn fail(e: &Error, command: &str, json: bool) -> ! {
+async fn fail(e: &Error, command: &str, json: bool) -> ExitCode {
     if json {
         let doc = error::envelope(&e.message(), e.kind(), command, e.hint().as_deref());
-        write_marker();
+        write_marker().await;
         eprintln!("{doc}");
     } else {
         eprintln!("error: {}", e.message());
     }
-    std::process::exit(e.kind().exit_code());
+    exit_code(e.kind().exit_code())
 }
 
 /// Report a usage failure: clap's text without its `error: ` prefix, plus clap's suggestion.
-fn usage_failure(e: &clap::Error, command: &str) -> ! {
+async fn usage_failure(e: &clap::Error, command: &str) -> ExitCode {
     let text = e.to_string();
     let message = text
         .strip_prefix("error: ")
@@ -176,46 +186,51 @@ fn usage_failure(e: &clap::Error, command: &str) -> ! {
         .trim_end();
     let hint = error::usage_hint(e);
     let doc = error::envelope(message, Kind::Usage, command, hint.as_deref());
-    write_marker();
+    write_marker().await;
     eprintln!("{doc}");
-    std::process::exit(Kind::Usage.exit_code());
+    exit_code(Kind::Usage.exit_code())
 }
 
 /// Print clap's own text (help, version) on stderr and exit successfully.
 ///
 /// Help is human-readable, so it belongs on stderr with every other human text: stdout stays
 /// empty and a caller can always parse stdout as data.
-fn human_text(e: &clap::Error) -> ! {
+fn human_text(e: &clap::Error) -> ExitCode {
     let mut err = std::io::stderr().lock();
     let _ = err.write_all(e.to_string().as_bytes());
     let _ = err.flush();
-    std::process::exit(0);
+    ExitCode::SUCCESS
 }
 
 /// Handle a clap failure: help and version as human text on stderr, a usage error as `error:`
 /// (or the envelope with `--json`).
-fn parse_failure(e: &clap::Error, command: &str, json: bool) -> ! {
+async fn parse_failure(e: &clap::Error, command: &str, json: bool) -> ExitCode {
     use clap::error::ErrorKind;
     match e.kind() {
         ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => human_text(e),
-        _ if json => usage_failure(e, command),
-        _ => e.exit(),
+        _ if json => usage_failure(e, command).await,
+        _ => {
+            let _ = e.print();
+            exit_code(e.exit_code())
+        }
     }
 }
 
-fn main() {
+#[tokio::main]
+async fn main() -> ExitCode {
     let raw: Vec<OsString> = std::env::args_os().skip(1).collect();
     let json = raw.iter().any(|a| a == "--json");
     let cli = match parse(&raw, json) {
         Ok(cli) => cli,
-        Err((e, command)) => parse_failure(&e, &command, json),
+        Err((e, command)) => return parse_failure(&e, &command, json).await,
     };
     let (json, command) = (cli.json, cli.cmd.name());
-    let payload = match run(&cli) {
+    let payload = match run(&cli).await {
         Ok(p) => p,
-        Err(e) => fail(&e, command, json),
+        Err(e) => return fail(&e, command, json).await,
     };
-    if let Err(e) = output::emit(payload, json) {
-        fail(&e, command, json);
+    match output::emit(payload, json).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => fail(&e, command, json).await,
     }
 }

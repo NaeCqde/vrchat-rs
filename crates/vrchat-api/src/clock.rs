@@ -1,5 +1,7 @@
 //! The time a client reads and waits on.
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -13,10 +15,13 @@ pub trait Clock: Send + Sync {
     fn now(&self) -> Instant;
 
     /// Waits for `duration`.
-    fn sleep(&self, duration: Duration);
+    ///
+    /// The future is boxed so that the trait stays usable as `dyn Clock`, which the
+    /// [`Client`](crate::Client) holds.
+    fn sleep(&self, duration: Duration) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
 }
 
-/// The real time: [`Instant::now`] and [`std::thread::sleep`].
+/// The real time: [`Instant::now`] and [`tokio::time::sleep`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemClock;
 
@@ -33,10 +38,12 @@ impl Clock for SystemClock {
         Instant::now()
     }
 
-    fn sleep(&self, duration: Duration) {
-        if !duration.is_zero() {
-            std::thread::sleep(duration);
-        }
+    fn sleep(&self, duration: Duration) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(async move {
+            if !duration.is_zero() {
+                tokio::time::sleep(duration).await;
+            }
+        })
     }
 }
 
@@ -45,8 +52,8 @@ impl<T: Clock + ?Sized> Clock for Arc<T> {
         (**self).now()
     }
 
-    fn sleep(&self, duration: Duration) {
-        (**self).sleep(duration);
+    fn sleep(&self, duration: Duration) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        (**self).sleep(duration)
     }
 }
 
@@ -54,13 +61,14 @@ impl<T: Clock + ?Sized> Clock for Arc<T> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_system_clock_moves_forward() {
+    #[tokio::test]
+    async fn the_system_clock_moves_forward() {
         let clock = SystemClock::new();
         let before = clock.now();
-        clock.sleep(Duration::from_millis(2));
+        clock.sleep(Duration::from_millis(2)).await;
         assert!(clock.now() >= before);
         let shared = Arc::new(SystemClock);
+        shared.sleep(Duration::from_millis(2)).await;
         assert!(shared.now() >= before);
     }
 }
