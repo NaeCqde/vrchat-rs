@@ -4,8 +4,6 @@
 
 VRChat のアバターのバンドルを読み、`.unitypackage` を組み立てる Rust のワークスペースです。コマンド `vrchat` で、バンドル内のリグを調べ、バンドルを Unity プロジェクトに取り込める `.unitypackage` に書き出せます。
 
-このリポジトリは単体ではビルドできません。隣に `../unity-rs` をチェックアウトしておく必要があります。バンドルとテキストアセットの読み書き、型付きモデル、シーングラフは `unity-rs` 側のクレートが持っています。
-
 ## クレート
 
 | クレート | 種別 | 内容 |
@@ -26,7 +24,7 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 外部クレートは次のとおりです。
 
 - `anyhow` 1.0、`clap` 4.6 (derive)、`serde` 1.0、`serde_json` 1.0
-- `ureq` 3.5 (rustls、ブロッキング) — `vrchat-api` だけが使います。`tokio` は入れていません
+- `reqwest` 0.12 (rustls、http2)、`tokio` 1.54 — `vrchat-api` の HTTP と待機、CLI のファイル入出力
 - `png` 0.18 — `unity-export` のテスト用 (dev-dependency)
 
 ## コマンド
@@ -110,7 +108,7 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 
 ### vrchat-api
 
-`Client` は 1 セッション (Cookie と SDK ヘッダ)、1 つの再試行ポリシー、1 つのリクエスト間隔を持ちます。`client.get/post/put/patch/delete(path)` で組み立て、`.query()`、`.header()`、`.json()`、`.form()`、`.body()`、`.timeout()` を付けて `.send()` で送ります。応答は `status`、`headers`、`body` を持ち、`.text()` と `.json::<T>()` が使えます。
+`Client` は 1 セッション (Cookie と SDK ヘッダ)、1 つの再試行ポリシー、1 つのリクエスト間隔を持ちます。`client.get/post/put/patch/delete(path)` で組み立て、`.query()`、`.header()`、`.json()`、`.form()`、`.body()`、`.timeout()` を付けて `.send().await` で送ります。応答は `status`、`headers`、`body` を持ち、`.text()` と `.json::<T>()` が使えます。
 
 - 429 は `Retry-After` (既定で 5 秒の余裕を足す) か `rate_limit_wait` だけ待ち、`rate_limit_tries` 回まで待ち直します
 - 5xx と通信エラーは指数バックオフ (500 ms から 2 倍ずつ、上限 30 秒、ゆらぎあり) で `max_attempts` 回まで試します
@@ -123,6 +121,8 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 
 ## ビルドとテスト
 
+`unity-rs` を隣にチェックアウトしてから実行します。
+
 ```sh
 cargo build --release
 cargo test  --release
@@ -130,7 +130,7 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-テストは 61 個あります。サンプルのバンドルを使うテストは、`/tmp/sm4task/sample_a.bundle` と `/tmp/sm4task/sample_b.bundle` が無い環境では自分を飛ばします。
+テストは 63 個あります。サンプルのバンドルを使うテストは、`/tmp/sm4task/sample_a.bundle` と `/tmp/sm4task/sample_b.bundle` が無い環境では自分を飛ばします。
 
 リリースビルドは `lto = true`、`codegen-units = 1` です。
 
