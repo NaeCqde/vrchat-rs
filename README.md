@@ -9,7 +9,7 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 | クレート | 種別 | 内容 |
 |---|---|---|
 | `crates/vrchat-cli` | バイナリ `vrchat` | `avatar`、`package`、`restore`、`package-read`、`package-unpack` |
-| `crates/vrchat-api` | ライブラリ | VRChat REST API を叩く HTTP クライアントの土台 |
+| `crates/vrchat-api` | ライブラリ | `reqwest-toolkit` に VRChat の既定値 (ベース URL と `User-Agent`) を載せた薄い層 |
 
 `vrchat-api` はまだコマンドを持ちません。`vrchat` のサブコマンドは上の 5 つだけです。
 
@@ -33,7 +33,8 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 外部クレートは次のとおりです。
 
 - `anyhow` 1.0、`clap` 4.6 (derive)、`serde` 1.0、`serde_json` 1.0
-- `reqwest` 0.12 (rustls、http2)、`tokio` 1.54 — `vrchat-api` の HTTP と待機、CLI のファイル入出力
+- `reqwest-toolkit` (git) — HTTP、再試行、429 の待機
+- `tokio` 1.54 — `vrchat-api` の待機、CLI のファイル入出力
 
 ## コマンド
 
@@ -127,14 +128,17 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 
 ### vrchat-api
 
-`Client` は 1 セッション (Cookie と SDK ヘッダ)、1 つの再試行ポリシー、1 つのリクエスト間隔を持ちます。`client.get/post/put/patch/delete(path)` で組み立て、`.query()`、`.header()`、`.json()`、`.form()`、`.body()`、`.timeout()` を付けて `.send().await` で送ります。応答は `status`、`headers`、`body` を持ち、`.text()` と `.json::<T>()` が使えます。
+`reqwest-toolkit`(別リポジトリ)の再エクスポートに、VRChat の既定値だけを足した層です。`vrchat_api::builder()` が `base_url` を `https://api.vrchat.cloud/api/1`、`User-Agent` を `vrchat-toolkit/<バージョン>` にした `ClientBuilder` を返します。`vrchat_api::Client::builder()` はベース URL の無い汎用のビルダーです。
+
+クライアント本体は `reqwest-toolkit` にあります。`Client` は 1 セッション (Cookie とヘッダ)、1 つの再試行ポリシー、1 つのリクエスト間隔を持ちます。`client.get/post/put/patch/delete(path)` で組み立て、`.query()`、`.header()`、`.json()`、`.form()`、`.body()`、`.timeout()` を付けて `.send().await` で送ります。応答は `status`、`headers`、`body` を持ち、`.text()` と `.json::<T>()` が使えます。
 
 - 429 は `Retry-After` (既定で 5 秒の余裕を足す) か `rate_limit_wait` だけ待ち、`rate_limit_tries` 回まで待ち直します
 - 5xx と通信エラーは指数バックオフ (500 ms から 2 倍ずつ、上限 30 秒、ゆらぎあり) で `max_attempts` 回まで試します
-- 401 は `on_unauthorized` のフックを 1 リクエストにつき 1 回呼び、そのあと元のリクエストを送り直します
+- 401 は `on_unauthorized` のフックを 1 リクエストにつき 1 回呼び、そのあと元のリクエストを送り直します。`Unauthorized::Caller` を選ぶとフックを呼ばず、呼び出し元に返します。同時に 401 になったリクエストはログインを 1 回だけ共有します
+- `on_unauthorized_hosts` でフックを呼ぶホストを限定できます
 - 待ちはすべて `Clock` を通すので、テストは実時間を待たずに待ち時間を測れます
 
-既定値は、`base_url` が `https://api.vrchat.cloud/api/1`、`User-Agent` が `vrchat-api/<バージョン>`、接続のタイムアウトが 30 秒、読みのタイムアウトが 60 秒、リクエスト間隔は無効 (0) です。Cookie と SDK ヘッダはベース URL と同じ origin にだけ送り、リダイレクトは追いません。
+既定値は、`base_url` が `https://api.vrchat.cloud/api/1`、`User-Agent` が `vrchat-toolkit/<バージョン>`、接続のタイムアウトが 30 秒、読みのタイムアウトが 60 秒、リクエスト間隔は無効 (0) です。Cookie とヘッダはベース URL と同じ origin にだけ送り、リダイレクトは追いません。
 
 制限は次のとおりです。実 API はまだ叩いていません (テストは `127.0.0.1` の偽サーバ相手です)。S3 へのアップロード手順、ページング、JSON の型は持っていません。
 

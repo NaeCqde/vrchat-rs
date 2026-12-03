@@ -2,6 +2,13 @@
 
 このファイルは毎回ゼロから書き直す前提です。要点は先頭 20 行以内に置きます。
 
+## v0.1.2
+
+- HTTP クライアントを `reqwest-toolkit`(`NaeCqde/reqwest-toolkit`、git 依存)に切り出した。`vrchat-api` はその再エクスポートに、VRChat のベース URL と `User-Agent` を足した薄い層になった
+- 401 の扱いを `Unauthorized::{Hook, Caller}` で初期化時に選べる。`on_unauthorized_hosts` でフックを呼ぶホストを限定する
+- 同時に 401 になったリクエストはログインを 1 回だけ実行して待つ
+- CLI と CI のパスを `vrchat-toolkit` に合わせた(ワークフローが存在しない `vrchat-toolkit/target` を見ていた)
+
 ## v0.1.1
 
 - `unity-rig` と、バンドルの書き出し(`unity-export` を改名)を `unity-rs` に移した。名前は `unity-restore` で、API は feature `export` の後ろ(既定は無効)。このリポジトリの CLI と `unity-cli` は有効にして読む
