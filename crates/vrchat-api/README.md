@@ -55,8 +55,9 @@ fn main() -> Result<(), Error> {
 | `.timeout(Duration)` | そのリクエストだけの接続/読みのタイムアウト |
 
 `path` は `/` で始まる API パス(`/users/me`)。`http://` / `https://` で始まる完全な URL は
-そのまま使われる。Cookie と SDK ヘッダは API のホストにだけ送り、別ホスト(アップロード先など)
-には送らない。
+そのまま使われる。Cookie と SDK ヘッダは API と同じ origin(スキームとホスト・ポート)にだけ
+送り、別ホスト(アップロード先など)や `https` から `http` へのダウングレードには送らない。
+リダイレクトは追わない(3xx は `Error::Api`)。追うと SDK ヘッダが転送先へ漏れるため。
 
 `.send()` は成功したとき `Response { status, headers, body: Vec<u8> }` を返す
 (`.text()` / `.json::<T>()` つき)。
