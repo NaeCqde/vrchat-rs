@@ -1,7 +1,7 @@
 # VRChat の対応表
 
 `vrchat-restore` が `include_str!` で読み、`unity-restore` の表に**重ねる**データです
-(同じ名前はこちらの値が勝ち、書いていない名前は `unity-rs` の `data/` のまま)。
+(同じ名前はこちらの値が勝ち、書いていない名前は `unity-asset` の `data/` のまま)。
 
 - `script-map.json` — VRChat SDK のスクリプト型と、BOOTH アセット同梱の `.cs` 型 → `{guid, fileID}`(37 件)
 - `shader-map.json` — `VRChat/Mobile/*` などのシェーダ名 → `{guid, fileID}`(17 件)
@@ -208,5 +208,5 @@ SDK 3.10.6 の zip の `.shader.meta` の `guid:` と、`.shader` の先頭の `
 
 `SioPCFT-baseline.vrca` を `vrchat-toolkit restore` で書き出すと、未解決シェーダは
 `RedNightWorks/NadeShadow` と `SuperNekoya/OpenLitRKS` の 2 件だけになります(どちらも
-`unity-rs` の `data/shader-map.json` に入っていて、BOOTH の `.unitypackage` から採ったもの)。
+`unity-asset` の `data/shader-map.json` に入っていて、BOOTH の `.unitypackage` から採ったもの)。
 `VRChat/*` の行をここから外すと 17 件が未解決として報告されます。

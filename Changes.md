@@ -18,7 +18,7 @@
 
 - `unity-rig` と、バンドルの書き出し(`unity-export` を改名)を `unity-asset` に移した。名前は `unity-restore` で、API は feature `export` の後ろ(既定は無効)。このリポジトリの CLI と `unity-cli` は有効にして読む
 - `unity-asset` へは git で依存する(`branch = "main"`、リビジョンは `Cargo.lock` に固定)。CI の横並び checkout は不要になった
-- `vrchat recover` を `vrchat-toolkit restore` に改名(`--json` の `recover` キーも `restore`)
+- `vrchat recover` を `vrchat restore` に改名(`--json` の `recover` キーも `restore`)
 
 ## v0.1.0
 

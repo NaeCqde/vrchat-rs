@@ -7,11 +7,11 @@ use std::str::FromStr;
 
 /// `vrchat-toolkit`: VRChat avatar rig inspection and `.unitypackage` export.
 ///
-/// `--json` is global: `vrchat --json avatar B` and `vrchat-toolkit avatar B --json` are the same
+/// `--json` is global: `vrchat-toolkit --json avatar B` and `vrchat-toolkit avatar B --json` are the same
 /// command. Without it the human-readable form goes to stderr, and stdout stays empty unless
 /// the command produces a file that goes there (`--out -`).
 #[derive(Debug, Parser)]
-#[command(name = "vrchat", version, about, long_about = None)]
+#[command(name = "vrchat-toolkit", version, about, long_about = None)]
 pub struct Cli {
     /// Print exactly one JSON document on stdout instead of the human text on stderr.
     #[arg(long, global = true)]

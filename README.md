@@ -1,4 +1,4 @@
-# vrchat-rs
+# vrchat-toolkit
 
 [English](README.en.md) | 日本語
 

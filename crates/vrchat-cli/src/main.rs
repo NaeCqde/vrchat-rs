@@ -170,7 +170,7 @@ fn parse(raw: &[OsString], json: bool) -> std::result::Result<Cli, (clap::Error,
         command = command.color(clap::ColorChoice::Never);
     }
     let name = named_subcommand(&command, raw);
-    let argv = std::iter::once(OsString::from("vrchat")).chain(raw.iter().cloned());
+    let argv = std::iter::once(OsString::from("vrchat-toolkit")).chain(raw.iter().cloned());
     match command.try_get_matches_from(argv) {
         Ok(matches) => Cli::from_arg_matches(&matches).map_err(|e| (e, name)),
         Err(e) => Err((e, name)),

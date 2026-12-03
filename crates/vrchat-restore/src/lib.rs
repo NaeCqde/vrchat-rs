@@ -4,7 +4,7 @@
 //! place on its own: the VRChat SDK's scripts (`VRC.SDK3.Avatars.Components.VRCAvatarDescriptor`,
 //! `VRC.Core.PipelineManager`, ...) and the shaders the SDK and the avatar shader packages ship
 //! (`VRChat/Mobile/*`). Their GUIDs are VRChat's, so the rows live in `data/` at the root of this
-//! repository rather than in `unity-rs`.
+//! repository rather than in `unity-asset`.
 //!
 //! Everything `unity-restore` exports is re-exported here unchanged, so a caller needs one
 //! dependency: use [`shaders`] and [`scripts`] to get the tables with VRChat's rows already
