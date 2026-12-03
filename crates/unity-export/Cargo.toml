@@ -12,6 +12,7 @@ serde_json.workspace = true
 unity-io = { path = "../../../unity-rs/crates/unity-io" }
 unity-model = { path = "../../../unity-rs/crates/unity-model" }
 unity-package = { path = "../../../unity-rs/crates/unity-package" }
+unity-textures = { path = "../../../unity-rs/crates/unity-textures" }
 unity-yaml = { path = "../../../unity-rs/crates/unity-yaml" }
 unity-yaml-bridge = { path = "../../../unity-rs/crates/unity-yaml-bridge" }
 

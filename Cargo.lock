@@ -439,6 +439,7 @@ dependencies = [
  "unity-io",
  "unity-model",
  "unity-package",
+ "unity-textures",
  "unity-yaml",
  "unity-yaml-bridge",
 ]
