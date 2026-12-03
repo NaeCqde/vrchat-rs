@@ -3,15 +3,15 @@
 use crate::cli::Out;
 use crate::error::{Classify, Error, Kind, Result};
 use crate::input::Source;
-use crate::output::{Lines, Payload};
 use crate::output::human_size;
+use crate::output::{Lines, Payload};
 use anyhow::Context;
 use serde_json::{json, Value};
 use std::path::Path;
-use unity_restore::{Options, RefMap};
 use unity_io::sha256::sha256_hex;
 use unity_io::Bundle;
 use unity_package::Package;
+use unity_restore::{Options, RefMap};
 
 /// Arguments of `vrchat package`.
 pub struct Args<'a> {

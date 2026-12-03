@@ -27,11 +27,11 @@ mod input;
 mod output;
 
 use clap::{CommandFactory, FromArgMatches};
-use cli::{Cli, Cmd};
 use cli::Out;
+use cli::{Cli, Cmd};
 use error::{Error, Kind, Result};
-use input::{Format, Stdin};
 use input::Source;
+use input::{Format, Stdin};
 use output::Payload;
 use std::ffi::OsString;
 use std::io::Write;
