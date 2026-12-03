@@ -13,19 +13,19 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 
 `vrchat-api` はまだコマンドを持ちません。`vrchat` のサブコマンドは上の 5 つだけです。
 
-Unity 一般のクレートは `unity-rs` にあります。このリポジトリが使うのは次の 2 つです。
+Unity 一般のクレートは `unity-asset` にあります。このリポジトリが使うのは次の 2 つです。
 
 | クレート | 内容 |
 |---|---|
-| `unity-rs` の `crates/unity-rig` | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
-| `unity-rs` の `crates/unity-restore` | バンドルを `.unitypackage` に書き出す。API は feature `export` の後ろにあり、既定では無効 |
+| `unity-asset` の `crates/unity-rig` | humanoid のボーン名と `m_TOS` をシーングラフのノードに解決する |
+| `unity-asset` の `crates/unity-restore` | バンドルを `.unitypackage` に書き出す。API は feature `export` の後ろにあり、既定では無効 |
 
 既定で無効な feature はクレート側に置きます。`vrchat` は `unity-restore` を
 `features = ["export"]` 付きで読むので、`cargo build` でも `package` と `restore` が入ります。
 
 ## 依存
 
-`unity-rs` のクレートには git で依存します(`git = "https://github.com/NaeCqde/unity-rs"`、`branch = "main"`、使うリビジョンは `Cargo.lock` に固定)。
+`unity-asset` のクレートには git で依存します(`git = "https://github.com/NaeCqde/unity-asset"`、`branch = "main"`、使うリビジョンは `Cargo.lock` に固定)。
 
 - `unity-io`、`unity-model`、`unity-package`、`unity-textures`、`unity-yaml`、`unity-yaml-bridge`
 - `unity-rig`、`unity-restore`(`features = ["export"]`)
@@ -118,13 +118,13 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 
 ## ライブラリ
 
-### unity-rig (`unity-rs`)
+### unity-rig (`unity-asset`)
 
-`unity-rs` の `crates/unity-rig` にあります。`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` は `HumanoidBinding { human_name, bone_name, node }` を返します。同じ名前のノードが複数あるときは、`m_HumanDescription.m_Skeleton` の親名が一致するノードを選びます。`resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` は `SkeletonBinding { hash, path, node }` を返し、`m_TOS` のパスをアニメーションパスで引きます。
+`unity-asset` の `crates/unity-rig` にあります。`resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` は `HumanoidBinding { human_name, bone_name, node }` を返します。同じ名前のノードが複数あるときは、`m_HumanDescription.m_Skeleton` の親名が一致するノードを選びます。`resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` は `SkeletonBinding { hash, path, node }` を返し、`m_TOS` のパスをアニメーションパスで引きます。
 
-### unity-restore (`unity-rs`, 旧 `unity-export`)
+### unity-restore (`unity-asset`, 旧 `unity-export`)
 
-`unity-rs` の `crates/unity-restore` にあります。API は feature `export` の後ろにあり(`json`、`trivial`、`tables` も同様)、既定では無効です。`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` が 1 回の書き出しの入口です。`Options` はシェーダとスクリプトの対応表 (`RefMap`) を持ちます。`Exported` は `package` (`Package::write` にそのまま渡せる) と `report` を持ちます。
+`unity-asset` の `crates/unity-restore` にあります。API は feature `export` の後ろにあり(`json`、`trivial`、`tables` も同様)、既定では無効です。`export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` が 1 回の書き出しの入口です。`Options` はシェーダとスクリプトの対応表 (`RefMap`) を持ちます。`Exported` は `package` (`Package::write` にそのまま渡せる) と `report` を持ちます。
 
 ### vrchat-api
 
@@ -144,7 +144,7 @@ Unity 一般のクレートは `unity-rs` にあります。このリポジト�
 
 ## ビルドとテスト
 
-`unity-rs` を隣にチェックアウトしてから実行します。
+`unity-asset` を隣にチェックアウトしてから実行します。
 
 ```sh
 cargo build --release
@@ -163,4 +163,4 @@ cargo fmt --check
 - `release.yml`: タグ `v*` か手動実行でそのタグのリリースを作り、`main` への push では `latest` を更新します。成果物は macOS arm64、Windows x86_64、Linux x86_64 の 3 つで、macOS のものは自己署名し、それぞれに `.sha256` を添えます
 - `security.yml`: 週次のセキュリティ保守
 
-`ci.yml` と `release.yml` はどちらも、このリポジトリと `NaeCqde/unity-rs` を隣どうしにチェックアウトしてから cargo を実行します。
+`ci.yml` と `release.yml` はどちらも、このリポジトリと `NaeCqde/unity-asset` を隣どうしにチェックアウトしてから cargo を実行します。

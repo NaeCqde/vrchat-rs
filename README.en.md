@@ -16,7 +16,7 @@ A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` fil
 
 ## Dependencies
 
-The `unity-rs` crates are git dependencies (`git = "https://github.com/NaeCqde/unity-rs"`, `branch = "main"`; the revision used is pinned in `Cargo.lock`):
+The `unity-asset` crates are git dependencies (`git = "https://github.com/NaeCqde/unity-asset"`, `branch = "main"`; the revision used is pinned in `Cargo.lock`):
 
 - `unity-io`, `unity-model`, `unity-package`, `unity-textures`, `unity-yaml`, `unity-yaml-bridge`
 - `unity-rig`, and `unity-restore` (with `features = ["export"]`)
@@ -109,13 +109,13 @@ A failure with `--json` writes one line `{"error":"please read stderr"}` on stdo
 
 ## Libraries
 
-### unity-rig (`unity-rs`)
+### unity-rig (`unity-asset`)
 
-It lives in `crates/unity-rig` of `unity-rs`. `resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` returns `HumanoidBinding { human_name, bone_name, node }`. When several nodes share a bone name, the one whose parent matches the name in `m_HumanDescription.m_Skeleton` wins. `resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` returns `SkeletonBinding { hash, path, node }` by looking each `m_TOS` path up as an animation path.
+It lives in `crates/unity-rig` of `unity-asset`. `resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` returns `HumanoidBinding { human_name, bone_name, node }`. When several nodes share a bone name, the one whose parent matches the name in `m_HumanDescription.m_Skeleton` wins. `resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` returns `SkeletonBinding { hash, path, node }` by looking each `m_TOS` path up as an animation path.
 
-### unity-restore (`unity-rs`, was `unity-export`)
+### unity-restore (`unity-asset`, was `unity-export`)
 
-It lives in `crates/unity-restore` of `unity-rs`. Its API sits behind the `export` feature (`json`, `trivial` and `tables` too) and is off by default. `export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` is the entry point of one export. `Options` holds the shader and script tables (`RefMap`). `Exported` holds `package` (ready for `Package::write`) and `report`.
+It lives in `crates/unity-restore` of `unity-asset`. Its API sits behind the `export` feature (`json`, `trivial` and `tables` too) and is off by default. `export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` is the entry point of one export. `Options` holds the shader and script tables (`RefMap`). `Exported` holds `package` (ready for `Package::write`) and `report`.
 
 ### vrchat-api
 
@@ -135,7 +135,7 @@ Limits: the real API has not been called yet (the tests use a fake server on `12
 
 ## Build and test
 
-Check `unity-rs` out next to this repository first.
+Check `unity-asset` out next to this repository first.
 
 ```sh
 cargo build --release
@@ -154,4 +154,4 @@ Release builds use `lto = true` and `codegen-units = 1`.
 - `release.yml`: a `v*` tag or a manual run releases that tag; a push to `main` updates `latest`. The artifacts are macOS arm64, Windows x86_64 and Linux x86_64; the macOS one is self-signed and each file gets a `.sha256`
 - `security.yml`: the weekly security maintenance
 
-`ci.yml` and `release.yml` both check this repository and `NaeCqde/unity-rs` out side by side before running cargo.
+`ci.yml` and `release.yml` both check this repository and `NaeCqde/unity-asset` out side by side before running cargo.

@@ -8,11 +8,12 @@
 - 401 の扱いを `Unauthorized::{Hook, Caller}` で初期化時に選べる。`on_unauthorized_for([...], hook)` でフックを呼ぶホストを限定する
 - 同時に 401 になったリクエストはログインを 1 回だけ実行して待つ
 - CLI と CI のパスを `vrchat-toolkit` に合わせた(ワークフローが存在しない `vrchat-toolkit/target` を見ていた)
+- 依存する git の URL を `unity-asset`(旧 `unity-rs`)に直した。文書の旧名も消した
 
 ## v0.1.1
 
-- `unity-rig` と、バンドルの書き出し(`unity-export` を改名)を `unity-rs` に移した。名前は `unity-restore` で、API は feature `export` の後ろ(既定は無効)。このリポジトリの CLI と `unity-cli` は有効にして読む
-- `unity-rs` へは git で依存する(`branch = "main"`、リビジョンは `Cargo.lock` に固定)。CI の横並び checkout は不要になった
+- `unity-rig` と、バンドルの書き出し(`unity-export` を改名)を `unity-asset` に移した。名前は `unity-restore` で、API は feature `export` の後ろ(既定は無効)。このリポジトリの CLI と `unity-cli` は有効にして読む
+- `unity-asset` へは git で依存する(`branch = "main"`、リビジョンは `Cargo.lock` に固定)。CI の横並び checkout は不要になった
 - `vrchat recover` を `vrchat restore` に改名(`--json` の `recover` キーも `restore`)
 
 ## v0.1.0
