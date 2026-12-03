@@ -15,9 +15,9 @@ use std::sync::OnceLock;
 /// The sample avatar bundle the end-to-end runs use.
 const SAMPLE_B: &str = "/tmp/sm4task/sample_b.bundle";
 
-/// Path of the `vrchat` binary cargo built for this test.
+/// Path of the `vrchat-toolkit` binary cargo built for this test.
 fn bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_vrchat"))
+    PathBuf::from(env!("CARGO_BIN_EXE_vrchat-toolkit"))
 }
 
 /// Whether the sample bundle is there; the runs that need it return early (with a note) when not.

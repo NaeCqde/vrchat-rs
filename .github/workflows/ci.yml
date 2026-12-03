@@ -80,16 +80,16 @@ jobs:
                 platform:
                     - os-name: Linux-x86_64
                       runs-on: ubuntu-latest
-                      executable: vrchat
+                      executable: vrchat-toolkit
                     - os-name: Linux-aarch64
                       runs-on: ubuntu-24.04-arm
-                      executable: vrchat
+                      executable: vrchat-toolkit
                     - os-name: Windows-x86_64
                       runs-on: windows-latest
-                      executable: vrchat.exe
+                      executable: vrchat-toolkit.exe
                     - os-name: macOS-aarch64
                       runs-on: macos-latest
-                      executable: vrchat
+                      executable: vrchat-toolkit
         runs-on: ${{ matrix.platform.runs-on }}
         steps:
             - uses: actions/checkout@v4

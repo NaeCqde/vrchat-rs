@@ -8,7 +8,7 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-unity-restore = { git = "https://github.com/NaeCqde/unity-rs", branch = "main", features = ["export"] }
+unity-restore = { git = "https://github.com/NaeCqde/unity-asset", branch = "main", features = ["export"] }
 
 [dev-dependencies]
-unity-io = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
+unity-io = { git = "https://github.com/NaeCqde/unity-asset", branch = "main" }

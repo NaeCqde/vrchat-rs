@@ -1,7 +1,7 @@
 # vrchat-api
 
 VRChat の REST API(`https://api.vrchat.cloud/api/1`)を叩くための薄い層。ライブラリのみで、
-コマンドは持たない(`vrchat` のサブコマンドは増やしていない)。
+コマンドは持たない(`vrchat-toolkit` のサブコマンドは増やしていない)。
 
 クライアント本体(再試行、429 の待ち直し、401 のフック、リクエスト間隔、差し替え可能な
 `Clock`)は `reqwest-toolkit`(git 依存)にあり、この crate はそれを再エクスポートして

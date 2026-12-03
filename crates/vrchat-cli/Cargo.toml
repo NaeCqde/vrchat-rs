@@ -1,13 +1,13 @@
 [package]
 name = "vrchat-cli"
-description = "`vrchat` command line tool: VRChat avatar rig inspection and .unitypackage export from a bundle"
+description = "`vrchat-toolkit` command line tool: VRChat avatar rig inspection and .unitypackage export from a bundle"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "vrchat"
+name = "vrchat-toolkit"
 path = "src/main.rs"
 
 [dependencies]
@@ -15,8 +15,8 @@ anyhow.workspace = true
 clap.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["fs", "io-std", "io-util", "rt-multi-thread"] }
-unity-io = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
-unity-model = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
-unity-package = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
-unity-rig = { git = "https://github.com/NaeCqde/unity-rs", branch = "main" }
+unity-io = { git = "https://github.com/NaeCqde/unity-asset", branch = "main" }
+unity-model = { git = "https://github.com/NaeCqde/unity-asset", branch = "main" }
+unity-package = { git = "https://github.com/NaeCqde/unity-asset", branch = "main" }
+unity-rig = { git = "https://github.com/NaeCqde/unity-asset", branch = "main" }
 vrchat-restore = { path = "../vrchat-restore" }

@@ -2,25 +2,30 @@
 
 このファイルは毎回ゼロから書き直す前提です。要点は先頭 20 行以内に置きます。
 
+## 未リリース
+
+- 実行ファイル名をリポジトリ名に合わせ、`vrchat` から `vrchat-toolkit` にした。CI とリリースのアセット名も `vrchat-toolkit-<platform>` になった
+
 ## v0.1.2
 
 - HTTP クライアントを `reqwest-toolkit`(`NaeCqde/reqwest-toolkit`、git 依存)に切り出した。`vrchat-api` はその再エクスポートに、VRChat のベース URL と `User-Agent` を足した薄い層になった
 - 401 の扱いを `Unauthorized::{Hook, Caller}` で初期化時に選べる。`on_unauthorized_for([...], hook)` でフックを呼ぶホストを限定する
 - 同時に 401 になったリクエストはログインを 1 回だけ実行して待つ
 - CLI と CI のパスを `vrchat-toolkit` に合わせた(ワークフローが存在しない `vrchat-toolkit/target` を見ていた)
+- 依存する git の URL を `unity-asset`(旧 `unity-rs`)に直した。文書の旧名も消した
 
 ## v0.1.1
 
-- `unity-rig` と、バンドルの書き出し(`unity-export` を改名)を `unity-rs` に移した。名前は `unity-restore` で、API は feature `export` の後ろ(既定は無効)。このリポジトリの CLI と `unity-cli` は有効にして読む
-- `unity-rs` へは git で依存する(`branch = "main"`、リビジョンは `Cargo.lock` に固定)。CI の横並び checkout は不要になった
+- `unity-rig` と、バンドルの書き出し(`unity-export` を改名)を `unity-asset` に移した。名前は `unity-restore` で、API は feature `export` の後ろ(既定は無効)。このリポジトリの CLI と `unity-cli` は有効にして読む
+- `unity-asset` へは git で依存する(`branch = "main"`、リビジョンは `Cargo.lock` に固定)。CI の横並び checkout は不要になった
 - `vrchat recover` を `vrchat restore` に改名(`--json` の `recover` キーも `restore`)
 
 ## v0.1.0
 
-- ワークスペースは 4 クレート: `vrchat-cli` (`vrchat` バイナリ)、`unity-rig`、`unity-export`、`vrchat-api`
-- `vrchat avatar` が humanoid のボーンと `m_TOS` をシーングラフのノードに解決する
-- `vrchat package` がバンドルを `.unitypackage` に書き出す。prefab、マテリアル、アニメーション、メッシュ、テクスチャ、音声、Cubemap、フォルダを含む
-- `vrchat package-read` がエントリ一覧と構造上の問題を出し、`vrchat package-unpack` が `<out>/<guid>/` に展開する
+- ワークスペースは 4 クレート: `vrchat-cli` (`vrchat-toolkit` バイナリ)、`unity-rig`、`unity-export`、`vrchat-api`
+- `vrchat-toolkit avatar` が humanoid のボーンと `m_TOS` をシーングラフのノードに解決する
+- `vrchat-toolkit package` がバンドルを `.unitypackage` に書き出す。prefab、マテリアル、アニメーション、メッシュ、テクスチャ、音声、Cubemap、フォルダを含む
+- `vrchat-toolkit package-read` がエントリ一覧と構造上の問題を出し、`vrchat-toolkit package-unpack` が `<out>/<guid>/` に展開する
 - 出力契約: 標準出力はデータだけ、人間向けのテキストは標準エラー出力。`--json` はグローバル。終了コードは 0/2/3/4/5
 - GUID とパス名は決定的。パス名は `Assets/<バンドル名>/<クラス>/<名前 or path id>.<拡張子>`
 - バンドルのランタイムレイアウトを Unity 2022.3 の並びに直して書き出す (7 クラス)

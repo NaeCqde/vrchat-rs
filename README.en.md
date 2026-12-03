@@ -1,14 +1,14 @@
-# vrchat-rs
+# vrchat-toolkit
 
 English | [日本語](README.md)
 
-A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` files. The `vrchat` command inspects a bundle's rigs and exports the bundle as a `.unitypackage` a Unity project can import.
+A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` files. The `vrchat-toolkit` command inspects a bundle's rigs and exports the bundle as a `.unitypackage` a Unity project can import.
 
 ## Crates
 
 | Crate | Kind | What it holds |
 |---|---|---|
-| `crates/vrchat-cli` | binary `vrchat` | `avatar`, `package`, `restore`, `package-read`, `package-unpack` |
+| `crates/vrchat-cli` | binary `vrchat-toolkit` | `avatar`, `package`, `restore`, `package-read`, `package-unpack` |
 | `crates/vrchat-restore` | library | `unity-restore`'s tables with VRChat's SDK scripts and `VRChat/*` shaders merged in |
 | `crates/vrchat-api` | library | `reqwest-toolkit` with VRChat's defaults (base URL and `User-Agent`) on top |
 
@@ -16,7 +16,7 @@ A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` fil
 
 ## Dependencies
 
-The `unity-rs` crates are git dependencies (`git = "https://github.com/NaeCqde/unity-rs"`, `branch = "main"`; the revision used is pinned in `Cargo.lock`):
+The `unity-asset` crates are git dependencies (`git = "https://github.com/NaeCqde/unity-asset"`, `branch = "main"`; the revision used is pinned in `Cargo.lock`):
 
 - `unity-io`, `unity-model`, `unity-package`, `unity-textures`, `unity-yaml`, `unity-yaml-bridge`
 - `unity-rig`, and `unity-restore` (with `features = ["export"]`)
@@ -29,15 +29,15 @@ External crates:
 
 ## Commands
 
-`--json` and `--as <bundle|package|json>` are global: `vrchat --json avatar B` and `vrchat avatar B --json` are the same command. `--as` names the format of a stdin or extensionless input when its content cannot be sniffed.
+`--json` and `--as <bundle|package|json>` are global: `vrchat --json avatar B` and `vrchat-toolkit avatar B --json` are the same command. `--as` names the format of a stdin or extensionless input when its content cannot be sniffed.
 
 | Command | What it does |
 |---|---|
-| `vrchat avatar <bundle>` | resolves each avatar's humanoid bones and `m_TOS` |
-| `vrchat package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | writes the `.unitypackage`; without `--out` it goes to stdout |
-| `vrchat restore <bundle>` | runs `package` with the defaults and writes something Unity can open (`<name>.unitypackage` and `<name>/`), then lists the names it could not resolve |
-| `vrchat package-read <file>` | lists the entries and the structural problems of a package |
-| `vrchat package-unpack <file> --out DIR` | extracts to `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
+| `vrchat-toolkit avatar <bundle>` | resolves each avatar's humanoid bones and `m_TOS` |
+| `vrchat-toolkit package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | writes the `.unitypackage`; without `--out` it goes to stdout |
+| `vrchat-toolkit restore <bundle>` | runs `package` with the defaults and writes something Unity can open (`<name>.unitypackage` and `<name>/`), then lists the names it could not resolve |
+| `vrchat-toolkit package-read <file>` | lists the entries and the structural problems of a package |
+| `vrchat-toolkit package-unpack <file> --out DIR` | extracts to `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
 
 An input is a bundle (`.vrca`, `.unity3d`, `.bundle`, `.bytes`, `.ab`), a `.unitypackage` or a JSON reference map. `-` reads stdin. `package` with `--json` needs `--out`, and anything but a file there is a usage error.
 
@@ -60,7 +60,7 @@ A bundle's type tree is the runtime layout: it lacks the editor header and `seri
 
 ### Restoring in one step (`restore`)
 
-`vrchat restore B.vrca` is `package` with the defaults a person who just wants the avatar in Unity needs.
+`vrchat-toolkit restore B.vrca` is `package` with the defaults a person who just wants the avatar in Unity needs.
 
 - It writes `<bundle name>.unitypackage` and `<bundle name>/Assets/...` (a project tree) in the working directory; `--out` and `--assets-dir` move them.
 - The bundled shader and script tables are used as they are, so no map has to be passed; `--shader-map` and `--script-map` still layer over them.
@@ -109,13 +109,13 @@ A failure with `--json` writes one line `{"error":"please read stderr"}` on stdo
 
 ## Libraries
 
-### unity-rig (`unity-rs`)
+### unity-rig (`unity-asset`)
 
-It lives in `crates/unity-rig` of `unity-rs`. `resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` returns `HumanoidBinding { human_name, bone_name, node }`. When several nodes share a bone name, the one whose parent matches the name in `m_HumanDescription.m_Skeleton` wins. `resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` returns `SkeletonBinding { hash, path, node }` by looking each `m_TOS` path up as an animation path.
+It lives in `crates/unity-rig` of `unity-asset`. `resolve_humanoid(&Avatar, &Scene, root: Option<usize>)` returns `HumanoidBinding { human_name, bone_name, node }`. When several nodes share a bone name, the one whose parent matches the name in `m_HumanDescription.m_Skeleton` wins. `resolve_skeleton(&Avatar, &Scene, root: Option<usize>)` returns `SkeletonBinding { hash, path, node }` by looking each `m_TOS` path up as an animation path.
 
-### unity-restore (`unity-rs`, was `unity-export`)
+### unity-restore (`unity-asset`, was `unity-export`)
 
-It lives in `crates/unity-restore` of `unity-rs`. Its API sits behind the `export` feature (`json`, `trivial` and `tables` too) and is off by default. `export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` is the entry point of one export. `Options` holds the shader and script tables (`RefMap`). `Exported` holds `package` (ready for `Package::write`) and `report`.
+It lives in `crates/unity-restore` of `unity-asset`. Its API sits behind the `export` feature (`json`, `trivial` and `tables` too) and is off by default. `export(&Bundle, bundle_name: &str, &Options) -> Result<Exported>` is the entry point of one export. `Options` holds the shader and script tables (`RefMap`). `Exported` holds `package` (ready for `Package::write`) and `report`.
 
 ### vrchat-api
 
@@ -135,7 +135,7 @@ Limits: the real API has not been called yet (the tests use a fake server on `12
 
 ## Build and test
 
-Check `unity-rs` out next to this repository first.
+Check `unity-asset` out next to this repository first.
 
 ```sh
 cargo build --release
@@ -154,4 +154,4 @@ Release builds use `lto = true` and `codegen-units = 1`.
 - `release.yml`: a `v*` tag or a manual run releases that tag; a push to `main` updates `latest`. The artifacts are macOS arm64, Windows x86_64 and Linux x86_64; the macOS one is self-signed and each file gets a `.sha256`
 - `security.yml`: the weekly security maintenance
 
-`ci.yml` and `release.yml` both check this repository and `NaeCqde/unity-rs` out side by side before running cargo.
+`ci.yml` and `release.yml` both check this repository and `NaeCqde/unity-asset` out side by side before running cargo.
