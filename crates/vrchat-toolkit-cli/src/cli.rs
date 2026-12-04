@@ -54,7 +54,7 @@ pub enum Cmd {
         bundle: PathBuf,
     },
     /// Write the bundle as a `.unitypackage`, and with `--assets-dir` also as a project tree.
-    Package {
+    Restore {
         /// The bundle (`-` = stdin).
         bundle: PathBuf,
         /// The `.unitypackage` to write (default: `output.unitypackage`; `-` = stdout).
@@ -109,7 +109,7 @@ impl Cmd {
     pub fn name(&self) -> &'static str {
         match self {
             Cmd::Avatar { .. } => "avatar",
-            Cmd::Package { .. } => "package",
+            Cmd::Restore { .. } => "restore",
             Cmd::PackageRead { .. } => "package-read",
             Cmd::PackageUnpack { .. } => "package-unpack",
             Cmd::Map { .. } => "map",

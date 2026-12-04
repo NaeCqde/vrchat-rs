@@ -52,7 +52,7 @@ fn avatar_resolves_every_humanoid_bone() {
 }
 
 #[test]
-fn package_read_and_unpack_agree_with_package() {
+fn package_read_and_unpack_agree_with_restore() {
     if !sample() {
         return;
     }
@@ -62,7 +62,7 @@ fn package_read_and_unpack_agree_with_package() {
     let file_s = file.to_str().expect("utf-8 path");
     let assets = dir.join("project");
     let manifest = json_of(&[
-        "package",
+        "restore",
         SAMPLE_B,
         "--out",
         file_s,
@@ -109,23 +109,23 @@ fn a_missing_input_exits_non_zero() {
     assert_eq!(doc["error"]["kind"], "input");
 }
 
-/// `package` writes `output.unitypackage` when `--out` is absent, and the shipped tables
+/// `restore` writes `output.unitypackage` when `--out` is absent, and the shipped tables
 /// resolve most shader and script names on their own.
 #[test]
-fn package_writes_output_unitypackage_by_default() {
+fn restore_writes_output_unitypackage_by_default() {
     if !sample() {
         return;
     }
     let dir = temp_dir("package-default");
     std::fs::create_dir_all(&dir).expect("scratch dir");
     let out = Command::new(bin())
-        .args(["--json", "package", SAMPLE_B])
+        .args(["--json", "restore", SAMPLE_B])
         .current_dir(&dir)
         .output()
         .expect("run vrchat");
     assert!(
         out.status.success(),
-        "vrchat-toolkit package failed: {}",
+        "vrchat-toolkit restore failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
     let doc: serde_json::Value = serde_json::from_slice(&out.stdout).expect("one JSON document");
@@ -138,20 +138,20 @@ fn package_writes_output_unitypackage_by_default() {
 
 /// `--assets-dir` also writes the project tree, and bare `--assets-dir` writes it to `output/`.
 #[test]
-fn package_writes_the_project_tree_only_with_assets_dir() {
+fn restore_writes_the_project_tree_only_with_assets_dir() {
     if !sample() {
         return;
     }
     let dir = temp_dir("package-tree");
     std::fs::create_dir_all(&dir).expect("scratch dir");
     let out = Command::new(bin())
-        .args(["--json", "package", SAMPLE_B, "--assets-dir"])
+        .args(["--json", "restore", SAMPLE_B, "--assets-dir"])
         .current_dir(&dir)
         .output()
         .expect("run vrchat");
     assert!(
         out.status.success(),
-        "vrchat-toolkit package failed: {}",
+        "vrchat-toolkit restore failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
     let doc: serde_json::Value = serde_json::from_slice(&out.stdout).expect("one JSON document");

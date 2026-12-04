@@ -109,7 +109,7 @@ async fn run(cli: &Cli) -> Result<Payload> {
             let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin).await?;
             cmd::avatar::run(&bundle)
         }
-        Cmd::Package {
+        Cmd::Restore {
             bundle,
             out,
             assets_dir,
@@ -121,7 +121,7 @@ async fn run(cli: &Cli) -> Result<Payload> {
             let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin).await?;
             let shader_map = map(shader_map.as_deref(), forced, "the shader map", &stdin).await?;
             let script_map = map(script_map.as_deref(), forced, "the script map", &stdin).await?;
-            cmd::package::run(&cmd::package::Args {
+            cmd::restore::run(&cmd::restore::Args {
                 bundle: &bundle,
                 out: &out,
                 assets_dir: assets_dir.as_deref(),
