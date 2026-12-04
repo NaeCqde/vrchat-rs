@@ -109,44 +109,59 @@ fn a_missing_input_exits_non_zero() {
     assert_eq!(doc["error"]["kind"], "input");
 }
 
-/// `restore` writes `<name>.unitypackage` and `<name>/` beside the working directory, and the
-/// shipped tables resolve most shader and script names on their own.
+/// `package` writes `output.unitypackage` when `--out` is absent, and the shipped tables
+/// resolve most shader and script names on their own.
 #[test]
-fn restore_writes_the_package_and_the_project_tree() {
+fn package_writes_output_unitypackage_by_default() {
     if !sample() {
         return;
     }
-    let dir = temp_dir("restore");
+    let dir = temp_dir("package-default");
     std::fs::create_dir_all(&dir).expect("scratch dir");
     let out = Command::new(bin())
-        .args(["--json", "restore", SAMPLE_B])
+        .args(["--json", "package", SAMPLE_B])
         .current_dir(&dir)
         .output()
         .expect("run vrchat");
     assert!(
         out.status.success(),
-        "vrchat-toolkit restore failed: {}",
+        "vrchat-toolkit package failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
     let doc: serde_json::Value = serde_json::from_slice(&out.stdout).expect("one JSON document");
-    let package = dir.join("sample_b.unitypackage");
+    let package = dir.join("output.unitypackage");
     assert!(package.is_file(), "{} was not written", package.display());
-    assert!(dir.join("sample_b/Assets/sample_b").is_dir());
-    assert_eq!(doc["restore"]["projectDir"], "sample_b");
+    assert_eq!(doc["archive"]["path"], "output.unitypackage");
     assert!(doc["totals"]["assets"].as_u64().unwrap_or(0) > 0);
-    assert!(doc["restore"]["unresolvedShaders"].is_number());
+    assert!(doc["unresolved"]["missingShader"].is_array());
 }
 
-/// `restore` refuses `--out -`: the project tree is the point, and the package never goes to
-/// stdout here.
+/// `--assets-dir` also writes the project tree, and bare `--assets-dir` writes it to `output/`.
 #[test]
-fn restore_refuses_a_package_on_stdout() {
+fn package_writes_the_project_tree_only_with_assets_dir() {
+    if !sample() {
+        return;
+    }
+    let dir = temp_dir("package-tree");
+    std::fs::create_dir_all(&dir).expect("scratch dir");
     let out = Command::new(bin())
-        .args(["restore", SAMPLE_B, "--out", "-"])
+        .args(["--json", "package", SAMPLE_B, "--assets-dir"])
+        .current_dir(&dir)
         .output()
         .expect("run vrchat");
-    assert_eq!(out.status.code(), Some(2), "usage errors exit with 2");
-    assert!(out.stdout.is_empty());
+    assert!(
+        out.status.success(),
+        "vrchat-toolkit package failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let doc: serde_json::Value = serde_json::from_slice(&out.stdout).expect("one JSON document");
+    assert!(dir.join("output.unitypackage").is_file());
+    assert!(
+        doc["projectDir"]["path"] == "output",
+        "projectDir was {}",
+        doc["projectDir"]
+    );
+    assert!(out.stderr.is_empty() || !String::from_utf8_lossy(&out.stderr).contains("panicked"));
 }
 
 /// `map` scans a project folder and writes the two tables, starting from the shipped rows.

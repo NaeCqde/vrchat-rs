@@ -4,6 +4,9 @@
 
 ## 未リリース
 
+- `package` と `restore` を 1 つに統合した。`restore` は無くなり、`package` が既定で `output.unitypackage` を書き、`--assets-dir [DIR]` を付けたときだけプロジェクトツリー(DIR を省くと `output`)も書く。解決できなかったシェーダ名とスクリプト名は stderr に参照数つきで並べる(`--json` でも `unresolved` に入る)
+- `--out` を省いたときの既定を `output.*` に揃えた(`map` は `output/`、`package-unpack` も `output/`)。以前はカレントディレクトリか標準出力だった
+
 - クレート名をリポジトリ名に合わせた(`vrchat-api` → `vrchat-toolkit-api`、`vrchat-cli` → `vrchat-toolkit-cli`、`vrchat-restore` → `vrchat-toolkit-restore`)。`unity-asset` 側のクレートも `unity-asset-*` で読む
 - `map` コマンドを足した。プロジェクトの `Assets` 以上のフォルダ、`.unitypackage`、`.zip` から `shader-map.json` と `script-map.json` を作る。走査は `unity-asset-restore` の `map` モジュールで、出発点は同梱の表(VRChat の行を含む)
 - 実行ファイル名をリポジトリ名に合わせ、`vrchat` から `vrchat-toolkit` にした。CI とリリースのアセット名も `vrchat-toolkit-<platform>` になった
