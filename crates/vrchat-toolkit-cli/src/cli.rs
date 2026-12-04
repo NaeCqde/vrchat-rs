@@ -53,20 +53,23 @@ pub enum Cmd {
         /// The bundle (`-` = stdin).
         bundle: PathBuf,
     },
-    /// Export the bundle as a `.unitypackage` (prefab, materials, textures, animations, assets).
+    /// Write the bundle as a `.unitypackage`, and with `--assets-dir` also as a project tree.
     Package {
         /// The bundle (`-` = stdin).
         bundle: PathBuf,
-        /// The `.unitypackage` to write; `-` or absent writes it to stdout.
+        /// The `.unitypackage` to write (default: `output.unitypackage`; `-` = stdout).
         #[arg(long)]
         out: Option<Out>,
-        /// Also write the project tree (`Assets/...` plus `.meta` files) here.
-        #[arg(long)]
+        /// Also write the project tree (`Assets/...` plus `.meta` files) there
+        /// (default when given without a value: `output`).
+        #[arg(long, num_args = 0..=1, default_missing_value = "output")]
         assets_dir: Option<PathBuf>,
-        /// JSON map: compiled shader name -> shader asset guid (`-` = stdin).
+        /// JSON map: compiled shader name -> shader asset guid (`-` = stdin), layered over the
+        /// shipped table.
         #[arg(long)]
         shader_map: Option<PathBuf>,
-        /// JSON map: `Assembly:Namespace.Class` -> script asset guid (`-` = stdin).
+        /// JSON map: `Assembly:Namespace.Class` -> script asset guid (`-` = stdin), layered over
+        /// the shipped table.
         #[arg(long)]
         script_map: Option<PathBuf>,
     },
@@ -76,32 +79,13 @@ pub enum Cmd {
         /// A project folder, a `.unitypackage` or a `.zip` (`-` = a package on stdin).
         #[arg(required = true, num_args = 1..)]
         inputs: Vec<PathBuf>,
-        /// Where to write the tables (default: the working directory).
-        #[arg(long)]
-        out: Option<PathBuf>,
+        /// Where to write the tables (default: `output`).
+        #[arg(long, default_value = "output")]
+        out: PathBuf,
         /// Start from this shader map instead of the shipped table.
         #[arg(long)]
         shader_map: Option<PathBuf>,
         /// Start from this script map instead of the shipped table.
-        #[arg(long)]
-        script_map: Option<PathBuf>,
-    },
-    /// Restore the avatar in one step: write `<name>.unitypackage` and `<name>/` beside the
-    /// working directory, using the shipped shader and script tables, and list the names
-    /// a Unity project will still show as missing.
-    Restore {
-        /// The bundle (`-` = stdin).
-        bundle: PathBuf,
-        /// The `.unitypackage` to write (default: `<bundle name>.unitypackage`).
-        #[arg(long)]
-        out: Option<Out>,
-        /// The project tree (default: `<bundle name>/`).
-        #[arg(long)]
-        assets_dir: Option<PathBuf>,
-        /// JSON map layered over the shipped table (`-` = stdin).
-        #[arg(long)]
-        shader_map: Option<PathBuf>,
-        /// JSON map layered over the shipped table (`-` = stdin).
         #[arg(long)]
         script_map: Option<PathBuf>,
     },
@@ -114,8 +98,8 @@ pub enum Cmd {
     PackageUnpack {
         /// The package (`-` = stdin).
         file: PathBuf,
-        /// Output directory.
-        #[arg(long)]
+        /// Output directory (default: `output`).
+        #[arg(long, default_value = "output")]
         out: PathBuf,
     },
 }
@@ -126,7 +110,6 @@ impl Cmd {
         match self {
             Cmd::Avatar { .. } => "avatar",
             Cmd::Package { .. } => "package",
-            Cmd::Restore { .. } => "restore",
             Cmd::PackageRead { .. } => "package-read",
             Cmd::PackageUnpack { .. } => "package-unpack",
             Cmd::Map { .. } => "map",

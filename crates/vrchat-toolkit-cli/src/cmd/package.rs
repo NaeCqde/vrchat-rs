@@ -129,6 +129,21 @@ pub async fn run(a: &Args<'_>) -> Result<Payload> {
         report.unresolved_scripts.len(),
         report.dropped_refs.len()
     ));
+    // The names, so a Unity project's "missing" list can be traced without the JSON.
+    for m in &report.missing_shaders {
+        lines.add(format_args!(
+            "  shader {} (path id {}, {} users)",
+            m.shader, m.path_id, m.count
+        ));
+    }
+    for s in &report.unresolved_scripts {
+        let name = if s.namespace.is_empty() {
+            format!("{}:{}", s.assembly, s.class)
+        } else {
+            format!("{}:{}.{}", s.assembly, s.namespace, s.class)
+        };
+        lines.add(format_args!("  script {name} ({} users)", s.count));
+    }
     // Everything printed here describes what was written: that is a report, not a result.
     Ok(match a.out {
         Out::File(_) => Payload::with_report(doc, Lines::new(), lines),

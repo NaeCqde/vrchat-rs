@@ -8,7 +8,7 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 
 | クレート | 種別 | 内容 |
 |---|---|---|
-| `crates/vrchat-toolkit-cli` | バイナリ `vrchat-toolkit` | `avatar`、`package`、`restore`、`map`、`package-read`、`package-unpack` |
+| `crates/vrchat-toolkit-cli` | バイナリ `vrchat-toolkit` | `avatar`、`package`、`map`、`package-read`、`package-unpack` |
 | `crates/vrchat-toolkit-api` | ライブラリ | `reqwest-toolkit` に VRChat の既定値 (ベース URL と `User-Agent`) を載せた薄い層 |
 
 `vrchat-toolkit-api` はまだコマンドを持ちません。`vrchat-toolkit` のサブコマンドは上の 6 つだけです。
@@ -21,7 +21,7 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 | `unity-asset` の `crates/unity-asset-restore` | バンドルを `.unitypackage` に書き出す。API は feature `export` の後ろにあり、既定では無効。`map` が使う `map` モジュール(と `.zip` を読む `zip` feature)も持つ |
 
 既定で無効な feature はクレート側に置きます。`vrchat-toolkit` は `unity-asset-restore` を
-`features = ["export", "zip"]` 付きで読むので、`cargo build` でも `package`、`restore`、`map` が入ります。
+`features = ["export", "zip"]` 付きで読むので、`cargo build` でも `package`、`map` が入ります。
 
 ## 依存
 
@@ -43,17 +43,16 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 | コマンド | 内容 |
 |---|---|
 | `vrchat-toolkit avatar <bundle>` | アバターごとに humanoid のボーンと `m_TOS` を解決する |
-| `vrchat-toolkit package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す。`--out` を省くと標準出力に書く |
-| `vrchat-toolkit restore <bundle>` | `package` を既定値で回し、Unity にそのまま開ける形（`<名前>.unitypackage` と `<名前>/`）を書く。解決できなかった名前を最後に列挙する |
+| `vrchat-toolkit package <bundle> [--out FILE] [--assets-dir [DIR]] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す（既定 `output.unitypackage`）。`--assets-dir` を付けたときだけプロジェクトツリーも書き出す（DIR を省くと `output`）。解決できなかった名前は stderr に列挙する |
 | `vrchat-toolkit map <INPUTS>... [--out DIR] [--shader-map JSON] [--script-map JSON]` | 対応表を作る。入力はプロジェクトの `Assets` 以上のフォルダ、`.unitypackage`、`.zip`(`-` は標準入力のパッケージ) |
 | `vrchat-toolkit package-read <file>` | エントリの一覧と、パッケージの構造上の問題を出す |
-| `vrchat-toolkit package-unpack <file> --out DIR` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` に展開する |
+| `vrchat-toolkit package-unpack <file> [--out DIR]` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` に展開する（既定 `output`） |
 
-入力はバンドル (`.vrca`、`.unity3d`、`.bundle`、`.bytes`、`.ab`)、`.unitypackage`、JSON の対応表のいずれかです。`-` を渡すと標準入力を読みます。`--json` を付けた `package` は `--out` が必須で、ファイル以外を指すと使用方法のエラーになります。
+入力はバンドル (`.vrca`、`.unity3d`、`.bundle`、`.bytes`、`.ab`)、`.unitypackage`、JSON の対応表のいずれかです。`-` を渡すと標準入力を読みます。`--out` を省いたときの出力先は、ファイルなら `output.<拡張子>`、ディレクトリなら `output/` です。`--out -` は標準出力に流します(`--json` と同時には使えません)。
 
 ### `map` が読むもの
 
-`shader-map.json` と `script-map.json` を `--out`(既定はカレント)に書きます。出発点は同梱の
+`shader-map.json` と `script-map.json` を `--out`(既定は `output`)に書きます。出発点は同梱の
 対応表(VRChat の行と `unity-asset` の行)で、`--shader-map` / `--script-map` を渡すとそれを
 代わりに使います。スキャンした行は後ろに足されます。
 
@@ -79,15 +78,14 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 
 バンドルの型ツリーはランタイム用のレイアウトです。エディタ用のヘッダや `serializedVersion` が無く、ランタイム専用のフィールドを持ちます。そのままでは Unity が空のアセットとして読むことがあるため、`shape` モジュールが Unity 2022.3 の書く並びに直します。対象は Mesh、GameObject、Transform、SkinnedMeshRenderer、MeshRenderer、MeshFilter、Animator の 7 クラスです。並びは Unity 自身が保存した `refmesh.asset` と `refprefab.prefab` から採っています。
 
-### まとめて復元する (`restore`)
+### Unity プロジェクトを書き出す (`package`)
 
-`vrchat-toolkit restore B.vrca` は、`package` を既定値で回すだけの入口です。人が 1 回叩いて Unity に開ける形にすることを狙っています。
+`vrchat-toolkit package B.vrca` は、既定でカレントディレクトリの `output.unitypackage` に書きます。
 
-- 出力はカレントディレクトリの `<バンドル名>.unitypackage` と、`<バンドル名>/Assets/...` (プロジェクトツリー)。`--out` と `--assets-dir` で変えられます。
+- `--assets-dir [DIR]` を付けたときだけプロジェクトツリー (`DIR/Assets/...`) も書きます。DIR を省くと `output` です。
 - 同梱のシェーダ / スクリプト表をそのまま使うので、表を手で渡す必要はありません (`--shader-map` / `--script-map` で重ねられます)。
-- 標準エラー出力の最後に、**表で解決できなかったシェーダ名とスクリプト名**を参照数つきで並べます。そこに出た名前が、Unity 側で「missing」になる部分です。0 件なら、その旨を 1 行で出します。
-- `--out -` は使い方のエラーにします。`restore` はプロジェクトツリーも書くコマンドで、パッケージだけを標準出力に流す使い方はしないためです (`package --out -` を使ってください)。
-- `--json` のときは、`package` のレポートに `restore` キー (`projectDir`、`unresolvedShaders`、`unresolvedScripts`) が加わります。
+- 標準エラー出力に、**表で解決できなかったシェーダ名とスクリプト名**を参照数つきで並べます。そこに出た名前が、Unity 側で「missing」になる部分です。
+- `--out -` はパッケージを標準出力に流します (`--json` と同時には使えません)。
 
 ### 参照とレポート
 
