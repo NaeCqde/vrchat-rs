@@ -7,6 +7,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Takes reqwest-toolkit's defaults: HTTPS with the system's roots (and webpki as a fallback),
+# HTTP/2, and decompression of gzip / brotli / deflate / zstd.
 reqwest-toolkit = { git = "https://github.com/NaeCqde/reqwest-toolkit", branch = "main" }
 
 [dev-dependencies]
