@@ -27,6 +27,24 @@ const SHADER_FILE_ID: i64 = 4_800_000;
 /// Fixed file id of a `.cs` (MonoScript) main object.
 const SCRIPT_FILE_ID: i64 = 11_500_000;
 
+/// A name taken from the bundle, made safe for a terminal.
+///
+/// Shader, assembly, namespace and class names are attacker-controlled (they come from the
+/// bundle), so a name holding control characters could otherwise rewrite the surrounding
+/// lines with ANSI escapes or carriage returns. Every control character is escaped; the rest
+/// of the text, including non-ASCII, is kept as it is.
+fn printable(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    for c in name.chars() {
+        if c.is_control() {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// File and byte count of a written project tree.
 struct ProjectStats {
     files: usize,
@@ -133,14 +151,21 @@ pub async fn run(a: &Args<'_>) -> Result<Payload> {
     for m in &report.missing_shaders {
         lines.add(format_args!(
             "  shader {} (path id {}, {} users)",
-            m.shader, m.path_id, m.count
+            printable(&m.shader),
+            m.path_id,
+            m.count
         ));
     }
     for s in &report.unresolved_scripts {
         let name = if s.namespace.is_empty() {
-            format!("{}:{}", s.assembly, s.class)
+            format!("{}:{}", printable(&s.assembly), printable(&s.class))
         } else {
-            format!("{}:{}.{}", s.assembly, s.namespace, s.class)
+            format!(
+                "{}:{}.{}",
+                printable(&s.assembly),
+                printable(&s.namespace),
+                printable(&s.class)
+            )
         };
         lines.add(format_args!("  script {name} ({} users)", s.count));
     }
@@ -149,6 +174,26 @@ pub async fn run(a: &Args<'_>) -> Result<Payload> {
         Out::File(_) => Payload::with_report(doc, Lines::new(), lines),
         Out::Stdout => Payload::binary(doc, bytes, lines),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::printable;
+
+    #[test]
+    fn control_characters_in_bundle_names_are_escaped() {
+        assert_eq!(
+            printable("VRChat/Mobile/Toon Standard"),
+            "VRChat/Mobile/Toon Standard"
+        );
+        assert_eq!(printable("a\nb"), "a\\nb");
+        let escaped = printable("x\u{1b}[2Jy\rz");
+        assert!(
+            !escaped.chars().any(char::is_control),
+            "a control character survived: {escaped:?}"
+        );
+        assert!(escaped.starts_with("x"), "{escaped:?}");
+    }
 }
 
 /// Write the project tree (`<dir>/Assets/...` with `.meta` files) of a package.

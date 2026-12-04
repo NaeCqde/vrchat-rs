@@ -11,7 +11,7 @@ VRChat のアバターのバンドルを読み、`.unitypackage` を組み立て
 | `crates/vrchat-toolkit-cli` | バイナリ `vrchat-toolkit` | `avatar`、`package`、`map`、`package-read`、`package-unpack` |
 | `crates/vrchat-toolkit-api` | ライブラリ | `reqwest-toolkit` に VRChat の既定値 (ベース URL と `User-Agent`) を載せた薄い層 |
 
-`vrchat-toolkit-api` はまだコマンドを持ちません。`vrchat-toolkit` のサブコマンドは上の 6 つだけです。
+`vrchat-toolkit-api` はまだコマンドを持ちません。`vrchat-toolkit` のサブコマンドは上の 5 つだけです。
 
 Unity 一般のクレートは `unity-asset` にあります。このリポジトリが使うのは次の 2 つです。
 
