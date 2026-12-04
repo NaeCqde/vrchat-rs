@@ -74,10 +74,7 @@ pub fn vrchat_rules() -> Rules {
     Rules::nothing()
         .rule(
             "https://*.vrchat.cloud/*",
-            Waits::waited(
-                RequestInterval::new(Duration::from_secs(1)),
-                vrchat_retry(),
-            ),
+            Waits::waited(RequestInterval::new(Duration::from_secs(1)), vrchat_retry()),
         )
         .expect("the pattern is one of VRChat's own hosts")
 }
