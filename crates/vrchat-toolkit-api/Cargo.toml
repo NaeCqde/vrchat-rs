@@ -6,9 +6,16 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = ["stream"]
+# `Request::send_stream()`: the body arrives a piece at a time, for a download that shows its
+# progress or writes straight to a file. On by default here: the API hands out file URLs, and a
+# caller that fetches one should not have to hold the whole file in memory.
+stream = ["reqwest-toolkit/stream"]
+
 [dependencies]
 # Takes reqwest-toolkit's defaults: HTTPS with the system's roots (and webpki as a fallback),
-# HTTP/2, and decompression of gzip / brotli / deflate / zstd.
+# HTTP/2, and decompression of gzip / brotli / deflate / zstd, plus `stream`.
 reqwest-toolkit = { git = "https://github.com/NaeCqde/reqwest-toolkit", branch = "main" }
 
 [dev-dependencies]

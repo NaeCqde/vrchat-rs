@@ -17,6 +17,11 @@
 //! }
 //! ```
 
+//! The `stream` feature is on by default: `Request::send_stream()` hands the body back unread,
+//! a piece at a time, which is what a file the API points at wants (it is `stream` on
+//! `reqwest-toolkit`). Turn it off with `default-features = false` when every answer is held in
+//! memory anyway.
+
 pub use reqwest_toolkit::*;
 
 use std::time::Duration;
@@ -141,6 +146,18 @@ mod tests {
                 .is_none(),
             "an upload to S3 must not be slowed down"
         );
+    }
+
+    /// `send_stream` がこのクレートから見えること（コンパイルが通れば確認できる）。
+    #[cfg(feature = "stream")]
+    #[test]
+    fn a_streamed_request_is_part_of_the_api() {
+        async fn ask(client: &Client) -> Result<(), Error> {
+            let mut answer = client.get("/users/me").send_stream().await?;
+            let _ = answer.chunk().await?;
+            Ok(())
+        }
+        let _ = ask;
     }
 
     #[test]

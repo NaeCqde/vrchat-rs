@@ -4,6 +4,9 @@
 
 ## 未リリース
 
+- `vrchat-toolkit-api` で `stream` を既定で有効にした(`reqwest-toolkit/stream`)。`Request::send_stream()` で本文を少しずつ受け取れる(ダウンロードの進捗、ファイルへの直接書き込み)。不要なら `default-features = false`
+- `reqwest-toolkit` を最新に更新した(`send_stream` と、逐次読みにも効く待ち時間の規則)
+
 - `vrchat_scope()` を `vrchat_rules()` にした。待ちは URL パターンごとの設定(`Rules`)になり、詳しく書いたパターンが優先される
 - 429 の `Retry-After` に足していた 5 秒をやめた(既定 0 秒。必要なら `retry_after_margin` で足す)
 - `reqwest-toolkit` を最新に更新した(応答の圧縮 gzip / brotli / deflate / zstd と、`rustls-tls-native-roots`(OS の証明書)が既定で入る)。`vrchat-toolkit-api` はその既定をそのまま受け取る
