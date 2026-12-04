@@ -4,6 +4,10 @@
 
 ## 未リリース
 
+- `vrchat_scope()` を `vrchat_rules()` にした。待ちは URL パターンごとの設定(`Rules`)になり、詳しく書いたパターンが優先される
+- 429 の `Retry-After` に足していた 5 秒をやめた(既定 0 秒。必要なら `retry_after_margin` で足す)
+- `reqwest-toolkit` を最新に更新した(応答の圧縮 gzip / brotli / deflate / zstd と、`rustls-tls-native-roots`(OS の証明書)が既定で入る)。`vrchat-toolkit-api` はその既定をそのまま受け取る
+
 - `vrchat-toolkit-api` の `builder()` が待ち時間の既定を VRChat 向けに上書きするようにした: 間隔 1 秒、429 は `Retry-After`+5 秒(上限 1 日)または 1 時間を 5 回まで、5xx は 0.5 秒から 30 秒までのバックオフ(ゆらぎ有り、3 回まで)。待ちの対象は `https://*.vrchat.cloud/*` だけで、S3 への上げ下げは待たず、API の間隔も押し広げない(`vrchat_retry()` / `vrchat_scope()` で取り出せる)
 - バンドルから `.unitypackage` を書き出すコマンドを `restore` にした(以前の `package`)。既定で `output.unitypackage` を書き、`--assets-dir [DIR]` を付けたときだけプロジェクトツリー(DIR を省くと `output`)も書く。解決できなかったシェーダ名とスクリプト名は stderr に参照数つきで並べる(`--json` でも `unresolved` に入る)。`.unitypackage` を読む 2 つは `package-read` / `package-unpack` のまま
 - `--out` を省いたときの既定を `output.*` に揃えた(`map` は `output/`、`package-unpack` も `output/`)。以前はカレントディレクトリか標準出力だった

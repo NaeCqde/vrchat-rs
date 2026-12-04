@@ -35,21 +35,48 @@ pub fn default_user_agent() -> String {
 /// The waits are VRChat's, not [`reqwest_toolkit`]'s quieter defaults:
 ///
 /// * one request per second (the interval)
-/// * a 429 waits what `Retry-After` says (plus five seconds of margin, at most a day) or an
-///   hour, whichever the answer gives, five waits in a row
+/// * a 429 waits what `Retry-After` says (at most a day), or an hour when the answer does not
+///   say, five waits in a row
 /// * a 5xx or a communication error backs off from half a second up to thirty seconds, with
 ///   jitter, three attempts in all
 ///
-/// All of it is scoped to `https://*.vrchat.cloud/*`: uploads to S3 go out without waiting,
-/// and do not delay the API calls that do.
+/// All of it is for `https://*.vrchat.cloud/*`: uploads to S3 go out without waiting, and do
+/// not delay the API calls that do.
 #[must_use]
 pub fn builder() -> ClientBuilder {
     Client::builder()
         .base_url(DEFAULT_BASE_URL)
         .user_agent(default_user_agent())
-        .retry(vrchat_retry())
-        .interval(RequestInterval::new(Duration::from_secs(1)))
-        .scope(vrchat_scope())
+        .rules(vrchat_rules())
+}
+
+/// The waits VRChat's clients start with: a second between requests, and [`vrchat_retry`] for
+/// a failure. Only `https://*.vrchat.cloud/*`; a URL no rule names is sent without waiting.
+///
+/// Put a narrower rule in front of it — the most specific pattern wins, whatever the order — to
+/// wait differently for one endpoint:
+///
+/// ```
+/// use std::time::Duration;
+/// use vrchat_toolkit_api::{vrchat_rules, Waits};
+/// use reqwest_toolkit::RequestInterval;
+///
+/// let rules = vrchat_rules()
+///     .rule(
+///         "https://api.vrchat.cloud/api/1/status",
+///         Waits::waited(RequestInterval::new(Duration::from_millis(0)), Default::default()),
+///     )
+///     .expect("a pattern");
+/// # let _ = rules;
+/// ```
+#[must_use]
+pub fn vrchat_rules() -> Rules {
+    Rules::nothing()
+        .rule(
+            "https://*.vrchat.cloud/*",
+            Waits::waited(RequestInterval::new(Duration::from_secs(1)), vrchat_retry()),
+        )
+        .expect("the pattern is one of VRChat's own hosts")
 }
 
 /// The retry policy VRChat's clients start with: see [`builder`].
@@ -63,18 +90,11 @@ pub fn vrchat_retry() -> RetryPolicy {
         // A 429 is waited out, so the hook may log in again after it without a pause.
         rate_limit_wait: Duration::from_secs(3600),
         rate_limit_tries: 5,
-        retry_after_margin: Duration::from_secs(5),
+        // No hidden margin: a caller that wants one sets `retry_after_margin` itself.
+        retry_after_margin: Duration::ZERO,
         retry_after_max: Duration::from_secs(86_400),
         ..RetryPolicy::default()
     }
-}
-
-/// The URLs VRChat's clients wait for: the API host and its subdomains, nothing else.
-#[must_use]
-pub fn vrchat_scope() -> Scope {
-    Scope::nothing()
-        .include("https://*.vrchat.cloud/*")
-        .expect("the pattern is one of VRChat's own hosts")
 }
 
 #[cfg(test)]
@@ -93,26 +113,32 @@ mod tests {
 
     #[test]
     fn the_waits_are_vrchats_not_the_quiet_defaults() {
-        let client = builder().build();
-        assert_eq!(client.interval().min_interval, Duration::from_secs(1));
-        assert_eq!(client.retry().rate_limit_wait, Duration::from_secs(3600));
-        assert_eq!(client.retry().rate_limit_tries, 5);
-        assert_eq!(client.retry().retry_after_margin, Duration::from_secs(5));
-        assert_eq!(client.retry().max_attempts, 3);
-        assert!(!client.scope().is_everything());
+        let rules = builder().build().rules().clone();
+        let waits = rules
+            .waits_for("https://api.vrchat.cloud/api/1/users/me")
+            .expect("the API is waited for");
+        assert_eq!(waits.interval.min_interval, Duration::from_secs(1));
+        assert_eq!(waits.retry.rate_limit_wait, Duration::from_secs(3600));
+        assert_eq!(waits.retry.rate_limit_tries, 5);
+        assert_eq!(
+            waits.retry.retry_after_margin,
+            Duration::ZERO,
+            "no margin is added to `Retry-After` unless the caller asks for one"
+        );
+        assert_eq!(waits.retry.max_attempts, 3);
     }
 
     #[test]
     fn the_waits_are_scoped_to_vrchats_hosts() {
-        let scope = vrchat_scope();
-        assert!(scope.applies(&"https://api.vrchat.cloud/api/1/users/me".parse().unwrap()));
-        assert!(scope.applies(&"https://files.vrchat.cloud/a".parse().unwrap()));
+        let rules = vrchat_rules();
+        assert!(rules
+            .waits_for("https://api.vrchat.cloud/api/1/users/me")
+            .is_some());
+        assert!(rules.waits_for("https://files.vrchat.cloud/a").is_some());
         assert!(
-            !scope.applies(
-                &"https://s3.us-east-1.amazonaws.com/bucket/key"
-                    .parse()
-                    .unwrap()
-            ),
+            rules
+                .waits_for("https://s3.us-east-1.amazonaws.com/bucket/key")
+                .is_none(),
             "an upload to S3 must not be slowed down"
         );
     }
