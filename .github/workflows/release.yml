@@ -116,7 +116,7 @@ jobs:
             - uses: actions/download-artifact@v4
               with:
                   path: in
-                  pattern: vrchat-macOS-*
+                  pattern: vrchat-toolkit-macOS-*
                   merge-multiple: true
             - name: Sign
               env:
@@ -174,7 +174,7 @@ jobs:
             - uses: actions/download-artifact@v4
               with:
                   path: dist
-                  pattern: vrchat-*
+                  pattern: vrchat-toolkit-*
                   merge-multiple: true
             - uses: actions/download-artifact@v4
               with:
