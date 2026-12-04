@@ -43,7 +43,7 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 | コマンド | 内容 |
 |---|---|
 | `vrchat-toolkit avatar <bundle>` | アバターごとに humanoid のボーンと `m_TOS` を解決する |
-| `vrchat-toolkit package <bundle> [--out FILE] [--assets-dir [DIR]] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す（既定 `output.unitypackage`）。`--assets-dir` を付けたときだけプロジェクトツリーも書き出す（DIR を省くと `output`）。解決できなかった名前は stderr に列挙する |
+| `vrchat-toolkit restore <bundle> [--out FILE] [--assets-dir [DIR]] [--shader-map JSON] [--script-map JSON]` | `.unitypackage` を書き出す（既定 `output.unitypackage`）。`--assets-dir` を付けたときだけプロジェクトツリーも書き出す（DIR を省くと `output`）。解決できなかった名前は stderr に列挙する |
 | `vrchat-toolkit map <INPUTS>... [--out DIR] [--shader-map JSON] [--script-map JSON]` | 対応表を作る。入力はプロジェクトの `Assets` 以上のフォルダ、`.unitypackage`、`.zip`(`-` は標準入力のパッケージ) |
 | `vrchat-toolkit package-read <file>` | エントリの一覧と、パッケージの構造上の問題を出す |
 | `vrchat-toolkit package-unpack <file> [--out DIR]` | `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` に展開する（既定 `output`） |
@@ -61,7 +61,7 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 - 同じ名前が別の GUID で現れたら最初を残し、残りを件数として報告する。間違った GUID は未解決より悪いため
 - `.meta` の無いファイル、名前を取れないファイル、GUID が 32 桁の 16 進でない `.meta` は件数だけ報告して飛ばす
 
-### `package` が書き出すもの
+### `restore` が書き出すもの
 
 - ルートの Transform ごとに 1 つの `.prefab`
 - `.mat`、`.anim`、`.controller`、`.mask`
@@ -78,9 +78,9 @@ Unity 一般のクレートは `unity-asset` にあります。このリポジ�
 
 バンドルの型ツリーはランタイム用のレイアウトです。エディタ用のヘッダや `serializedVersion` が無く、ランタイム専用のフィールドを持ちます。そのままでは Unity が空のアセットとして読むことがあるため、`shape` モジュールが Unity 2022.3 の書く並びに直します。対象は Mesh、GameObject、Transform、SkinnedMeshRenderer、MeshRenderer、MeshFilter、Animator の 7 クラスです。並びは Unity 自身が保存した `refmesh.asset` と `refprefab.prefab` から採っています。
 
-### Unity プロジェクトを書き出す (`package`)
+### Unity プロジェクトを書き出す (`restore`)
 
-`vrchat-toolkit package B.vrca` は、既定でカレントディレクトリの `output.unitypackage` に書きます。
+`vrchat-toolkit restore B.vrca` は、既定でカレントディレクトリの `output.unitypackage` に書きます。
 
 - `--assets-dir [DIR]` を付けたときだけプロジェクトツリー (`DIR/Assets/...`) も書きます。DIR を省くと `output` です。
 - 同梱のシェーダ / スクリプト表をそのまま使うので、表を手で渡す必要はありません (`--shader-map` / `--script-map` で重ねられます)。

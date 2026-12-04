@@ -48,7 +48,7 @@ fn scratch(tag: &str) -> PathBuf {
 
 /// A `.unitypackage` built once, for the runs that only read one.
 ///
-/// Building it is also the `package` case of
+/// Building it is also the `restore` case of
 /// [`every_subcommand_keeps_stdout_empty_without_json`], so its own stdout is checked here.
 fn package_file() -> &'static Path {
     static PKG: OnceLock<PathBuf> = OnceLock::new();
@@ -56,7 +56,7 @@ fn package_file() -> &'static Path {
         let dir = scratch("shared");
         std::fs::create_dir_all(&dir).expect("scratch dir");
         let pkg = dir.join("b.unitypackage");
-        let out = run(&["package", SAMPLE_B, "--out", pkg.to_str().expect("utf-8")]);
+        let out = run(&["restore", SAMPLE_B, "--out", pkg.to_str().expect("utf-8")]);
         assert!(
             out.status.success(),
             "building the package: {}",
@@ -135,7 +135,7 @@ fn out_dash_puts_the_file_bytes_on_stdout() {
     if !sample() {
         return;
     }
-    let out = run(&["package", SAMPLE_B, "--out", "-"]);
+    let out = run(&["restore", SAMPLE_B, "--out", "-"]);
     assert!(out.status.success(), "{}", stderr(&out));
     assert!(
         out.stdout.starts_with(&[0x1f, 0x8b]),
@@ -147,7 +147,7 @@ fn out_dash_puts_the_file_bytes_on_stdout() {
         "the report is on stderr: {}",
         stderr(&out)
     );
-    let both = run(&["package", SAMPLE_B, "--out", "-", "--json"]);
+    let both = run(&["restore", SAMPLE_B, "--out", "-", "--json"]);
     assert_eq!(both.status.code(), Some(2), "both cannot own stdout");
 }
 
