@@ -43,17 +43,17 @@ use tokio::io::AsyncWriteExt;
 fn package_out(out: Option<&Out>, json: bool) -> Result<Out> {
     match (out, json) {
         (Some(Out::File(p)), _) => Ok(Out::File(p.clone())),
-        (None, true) => Err(Error::usage(
-            "with --json the .unitypackage has to go to a file, which is missing",
-            "pass --out <file>",
-        )),
         (Some(Out::Stdout), true) => Err(Error::usage(
             "--out - puts the .unitypackage on stdout, where --json needs its document",
             "pass --out <file> or drop --json",
         )),
-        (Some(Out::Stdout) | None, false) => Ok(Out::Stdout),
+        (Some(Out::Stdout), false) => Ok(Out::Stdout),
+        (None, _) => Ok(Out::File(DEFAULT_PACKAGE.to_owned().into())),
     }
 }
+
+/// Where `package` writes when `--out` is not given.
+const DEFAULT_PACKAGE: &str = "output.unitypackage";
 
 /// The unpack directory: a directory, never stdout.
 fn unpack_out(out: &Path) -> Result<PathBuf> {
@@ -130,33 +130,6 @@ async fn run(cli: &Cli) -> Result<Payload> {
             })
             .await
         }
-        Cmd::Restore {
-            bundle,
-            out,
-            assets_dir,
-            shader_map,
-            script_map,
-        } => {
-            // The output rules come first: they must fail before stdin is read. This command
-            // always writes a project tree too, so the package never goes to stdout.
-            if out.as_ref() == Some(&Out::Stdout) {
-                return Err(Error::usage(
-                    "--out - puts the .unitypackage on stdout, which `restore` never does",
-                    "pass --out <file>, or use `vrchat-toolkit package --out -`",
-                ));
-            }
-            let bundle = input::read(bundle, Format::Bundle, forced, "the bundle", &stdin).await?;
-            let shader_map = map(shader_map.as_deref(), forced, "the shader map", &stdin).await?;
-            let script_map = map(script_map.as_deref(), forced, "the script map", &stdin).await?;
-            cmd::restore::run(&cmd::restore::Args {
-                bundle: &bundle,
-                out: out.as_ref(),
-                assets_dir: assets_dir.as_deref(),
-                shader_map: shader_map.as_ref(),
-                script_map: script_map.as_ref(),
-            })
-            .await
-        }
         Cmd::PackageRead { file } => {
             let file = input::read(file, Format::Package, forced, "the package", &stdin).await?;
             cmd::package::read(&file)
@@ -170,7 +143,7 @@ async fn run(cli: &Cli) -> Result<Payload> {
             let (paths, bytes) = map_inputs(inputs, forced, &stdin).await?;
             cmd::map::run(
                 &paths,
-                out.as_deref(),
+                Some(out.as_path()),
                 shader_map.as_deref(),
                 script_map.as_deref(),
                 bytes.as_deref(),

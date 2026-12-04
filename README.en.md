@@ -8,7 +8,7 @@ A Rust workspace that reads VRChat avatar bundles and builds `.unitypackage` fil
 
 | Crate | Kind | What it holds |
 |---|---|---|
-| `crates/vrchat-toolkit-cli` | binary `vrchat-toolkit` | `avatar`, `package`, `restore`, `map`, `package-read`, `package-unpack` |
+| `crates/vrchat-toolkit-cli` | binary `vrchat-toolkit` | `avatar`, `package`, `map`, `package-read`, `package-unpack` |
 | `crates/vrchat-toolkit-restore` | library | `unity-asset-restore`'s tables with VRChat's SDK scripts and `VRChat/*` shaders merged in |
 | `crates/vrchat-toolkit-api` | library | `reqwest-toolkit` with VRChat's defaults (base URL and `User-Agent`) on top |
 
@@ -34,13 +34,12 @@ External crates:
 | Command | What it does |
 |---|---|
 | `vrchat-toolkit avatar <bundle>` | resolves each avatar's humanoid bones and `m_TOS` |
-| `vrchat-toolkit package <bundle> [--out FILE] [--assets-dir DIR] [--shader-map JSON] [--script-map JSON]` | writes the `.unitypackage`; without `--out` it goes to stdout |
-| `vrchat-toolkit restore <bundle>` | runs `package` with the defaults and writes something Unity can open (`<name>.unitypackage` and `<name>/`), then lists the names it could not resolve |
+| `vrchat-toolkit package <bundle> [--out FILE] [--assets-dir [DIR]] [--shader-map JSON] [--script-map JSON]` | writes the `.unitypackage` (default `output.unitypackage`); with `--assets-dir` it also writes the project tree (bare flag: `output`), and the names it could not resolve go to stderr |
 | `vrchat-toolkit map <INPUTS>... [--out DIR] [--shader-map JSON] [--script-map JSON]` | write the two tables, scanned from a project folder (`Assets` or above), a `.unitypackage` or a `.zip` (`-` reads a package from stdin) |
 | `vrchat-toolkit package-read <file>` | lists the entries and the structural problems of a package |
-| `vrchat-toolkit package-unpack <file> --out DIR` | extracts to `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` |
+| `vrchat-toolkit package-unpack <file> [--out DIR]` | extracts to `DIR/<guid>/{asset,asset.meta,pathname,preview.png}` (default `output`) |
 
-An input is a bundle (`.vrca`, `.unity3d`, `.bundle`, `.bytes`, `.ab`), a `.unitypackage` or a JSON reference map. `-` reads stdin. `package` with `--json` needs `--out`, and anything but a file there is a usage error.
+An input is a bundle (`.vrca`, `.unity3d`, `.bundle`, `.bytes`, `.ab`), a `.unitypackage` or a JSON reference map. `-` reads stdin. Without `--out` a command writes `output.<ext>` for a file and `output/` for a directory; `--out -` streams to stdout (not with `--json`).
 
 ### What `package` writes
 
@@ -59,15 +58,13 @@ A pathname is `Assets/<bundle name>/<Class>/<name or path id>.<ext>`. A GUID is 
 
 A bundle's type tree is the runtime layout: it lacks the editor header and `serializedVersion`, and carries runtime-only fields. Unity may load such a document as an empty asset, so the `shape` module rewrites it in the key order Unity 2022.3 writes. The classes are Mesh, GameObject, Transform, SkinnedMeshRenderer, MeshRenderer, MeshFilter and Animator. The order is taken from `refmesh.asset` and `refprefab.prefab`, both saved by Unity itself.
 
-### Restoring in one step (`restore`)
+### Writing a Unity project (`package`)
 
-`vrchat-toolkit restore B.vrca` is `package` with the defaults a person who just wants the avatar in Unity needs.
+`vrchat-toolkit package B.vrca` writes `output.unitypackage`; `--out` moves it.
 
-- It writes `<bundle name>.unitypackage` and `<bundle name>/Assets/...` (a project tree) in the working directory; `--out` and `--assets-dir` move them.
-- The bundled shader and script tables are used as they are, so no map has to be passed; `--shader-map` and `--script-map` still layer over them.
-- The last lines on stderr list the **shader and script names the tables could not resolve**, with their reference counts: those are what Unity will show as missing. Zero of them is reported in one line.
-- `--out -` is a usage error: this command writes a project tree too, so the package never goes to stdout (`package --out -` does that).
-- With `--json` the `package` report gains a `restore` key (`projectDir`, `unresolvedShaders`, `unresolvedScripts`).
+- `--assets-dir [DIR]` also writes a project tree (`DIR/Assets/...`, default `output`).
+- The bundled shader and script tables are used as they are, so no map has to be passed; `--shader-map` and `--script-map` layer over them.
+- The last lines on stderr list the **shader and script names the tables could not resolve**, with their reference counts.
 
 ### References and the report
 
