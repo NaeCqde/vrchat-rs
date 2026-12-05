@@ -2,7 +2,7 @@
 
 このファイルは毎回ゼロから書き直す前提です。要点は先頭 20 行以内に置きます。
 
-## 未リリース
+## v0.3.0 (2026-12-06)
 
 - `vrchat-toolkit-api` で `stream` を既定で有効にした(`reqwest-toolkit/stream`)。`Request::send_stream()` で本文を少しずつ受け取れる(ダウンロードの進捗、ファイルへの直接書き込み)。不要なら `default-features = false`
 - `reqwest-toolkit` を最新に更新した(`send_stream` と、逐次読みにも効く待ち時間の規則)
